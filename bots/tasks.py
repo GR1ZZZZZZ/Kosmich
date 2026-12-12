@@ -1320,25 +1320,25 @@ def _rich_html(bot_me, user: dict, ucur: str, balance_usd: float, paid_usd: floa
         lbl, tgt = _check_stars(chk / USD_PER_STAR)
         rem = tgt - chk / USD_PER_STAR
         subs_n = max(1, round(rem * USD_PER_STAR / SUB_PAYOUT_USD))
-        check_row = (f'<tr><td><b>{EMOJI["check"]} До {lbl} {_trim2(tgt)} {E_STAR}</b></td>'
+        check_row = (f'<tr><td><b>{EMOJI['check']} До {lbl} {_trim2(tgt)} {E_STAR}</b></td>'
                      f'<td align="right"><b>≈ {subs_n} подписок</b></td></tr>')
     else:
         tgt = _check_usd(chk)
         rem = tgt - chk
         subs_n = max(1, round(rem / SUB_PAYOUT_USD))
-        check_row = (f'<tr><td><b>{EMOJI["check"]} До чека {_trim2(tgt)}$</b></td>'
+        check_row = (f'<tr><td><b>{EMOJI['check']} До чека {_trim2(tgt)}$</b></td>'
                      f'<td align="right"><b>≈ {subs_n} подписок</b></td></tr>')
     return (
         '<img src="tg://photo?id=card"/>'
         f'<h1>{bname}</h1>'
         f'<b>С возвращением, {full}!</b>'
         '<table compact>'
-        f'<tr><td><b>{EMOJI["wallet"]} Баланс</b></td><td align="right"><b>{bal}</b></td></tr>'
-        f'<tr><td><b>{EMOJI["clock"]} На удержании</b></td><td align="right"><b>{held}</b></td></tr>'
+        f'<tr><td><b>{EMOJI['wallet']} Баланс</b></td><td align="right"><b>{bal}</b></td></tr>'
+        f'<tr><td><b>{EMOJI['clock']} На удержании</b></td><td align="right"><b>{held}</b></td></tr>'
         f'{check_row}'
         '</table>'
-        f'<b>{EMOJI["eyes"]} Задания, профиль и рефералка — кнопками ниже</b><br><br>'
-        f'<b>{EMOJI["rocket"]} Все выплаты бота — {chan}</b>'
+        f'<b>{EMOJI['eyes']} Задания, профиль и рефералка — кнопками ниже</b><br><br>'
+        f'<b>{EMOJI['rocket']} Все выплаты бота — {chan}</b>'
     )
 
 
@@ -2092,11 +2092,11 @@ async def profile_screen(callback: CallbackQuery):
     img = '<img src="tg://photo?id=pcard"/>' if png else ""
     html = (
         f'{img}'
-        f'<h1>{EMOJI["user"]} Профиль</h1>'
+        f'<h1>{EMOJI['user']} Профиль</h1>'
         f'<br>'
-        f'<b>{EMOJI["wallet"]} Доступно для вывода: '
+        f'<b>{EMOJI['wallet']} Доступно для вывода: '
         f'{fmt_compact_rich(balance, ucur)}<br>'
-        f'{EMOJI["clock"]} На удержании: '
+        f'{EMOJI['clock']} На удержании: '
         f'{fmt_compact_rich(held, ucur)}</b>')
     # Edit current message in place (like back_to_card)
     if png:
@@ -2328,7 +2328,7 @@ async def _render_top(callback: CallbackQuery, section: str, period: str = "a"):
     else:
         body = (f"<b>{EMOJI['tasks']} По подпискам</b><br><br>"
                 + "<br>".join(_list(top_tasks)))
-    html = f'<h1>{EMOJI["trophy"]} Топ игроков</h1>{body}'
+    html = f'<h1>{EMOJI['trophy']} Топ игроков</h1>{body}'
     period_row = [
         InlineKeyboardButton(text=lbl, callback_data=f"top_{section[0]}_{p}",
                              style="primary" if period == p else None)
@@ -3083,8 +3083,8 @@ async def send_wd_screen(callback: CallbackQuery):
         return
     html = (
         '<img src="tg://photo?id=wd"/>\n'
-        f'<h1>{EMOJI["card"]} Вывод средств</h1>\n'
-        f'<b>{EMOJI["bulb"]} Выберите способ вывода:</b>'
+        f'<h1>{EMOJI['card']} Вывод средств</h1>\n'
+        f'<b>{EMOJI['bulb']} Выберите способ вывода:</b>'
     )
     sent = await _send_rich_photo(chat_id, html, png, "wd.png", "wd", kb)
     await _set_main(uid, sent.message_id)
@@ -3529,9 +3529,9 @@ async def wd_confirm(callback: CallbackQuery, state: FSMContext):
     except Exception as e:
         print(f"wd admin notify failed: {e}")
     rich = InputRichMessage(html=_rh((
-        f'<h1>{EMOJI["card"]} Заявка на вывод</h1>\n'
-        f'<b>{EMOJI["check"]} {amt_disp} поставлена в очередь\n\n'
-        f'{EMOJI["doc"]} Не отписывайтесь от заданий в течение срока холда — '
+        f'<h1>{EMOJI['card']} Заявка на вывод</h1>\n'
+        f'<b>{EMOJI['check']} {amt_disp} поставлена в очередь\n\n'
+        f'{EMOJI['doc']} Не отписывайтесь от заданий в течение срока холда — '
         f'иначе награда будет списана. После одобрения средства поступят автоматически.</b>')))
     try:
         await bot.edit_message_text(
@@ -3601,7 +3601,7 @@ async def wd_admin_ok(callback: CallbackQuery, state: FSMContext):
     try:
         m_name = {"stars": "Звёзды (fragment)", "cryptobot": "CryptoBot", "xrocket": "xRocket"}.get(method, method)
         rich = InputRichMessage(
-            html=_rh(f'<img src="tg://photo?id=payout"/><h1>{EMOJI["check"]} Успешный вывод</h1><br><b>{amt_disp} ({m_name}) зачислены</b>'),
+            html=_rh(f'<img src="tg://photo?id=payout"/><h1>{EMOJI['check']} Успешный вывод</h1><br><b>{amt_disp} ({m_name}) зачислены</b>'),
             media=[InputRichMessageMedia(id="payout", media=InputMediaPhoto(media=payout_fid))] if payout_fid else []
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[[
@@ -3624,9 +3624,9 @@ async def wd_admin_ok(callback: CallbackQuery, state: FSMContext):
         try:
             m_name = {"stars": "Звёзды (fragment)", "cryptobot": "CryptoBot", "xrocket": "xRocket"}.get(method, method)
             rich = InputRichMessage(
-                html=_rh(f'<img src="tg://photo?id=payout"/><h1>{EMOJI["money"]} Успешный вывод!</h1><br>'
-                         f'{EMOJI["user"]} ID: <code>{pend["user_id"]}</code><br>'
-                         f'{EMOJI["wallet"]} Сумма: {amt_disp} ({m_name})'),
+                html=_rh(f'<img src="tg://photo?id=payout"/><h1>{EMOJI['money']} Успешный вывод!</h1><br>'
+                         f'{EMOJI['user']} ID: <code>{pend["user_id"]}</code><br>'
+                         f'{EMOJI['wallet']} Сумма: {amt_disp} ({m_name})'),
                 media=[InputRichMessageMedia(id="payout", media=InputMediaPhoto(media=payout_fid))]
             )
             await bot.send_rich_message(int(CHANNEL_ID_TASKS), rich)
@@ -3690,7 +3690,7 @@ async def wd_admin_link(message: Message, state: FSMContext):
     try:
         if payout_fid:
             rich = InputRichMessage(
-                html=_rh(f'<img src="tg://photo?id=payout"/><h1>{EMOJI["check"]} Успешный вывод</h1><br><b>{amt_disp} ({m_name}) зачислены</b>'),
+                html=_rh(f'<img src="tg://photo?id=payout"/><h1>{EMOJI['check']} Успешный вывод</h1><br><b>{amt_disp} ({m_name}) зачислены</b>'),
                 media=[InputRichMessageMedia(id="payout", media=InputMediaPhoto(media=payout_fid))]
             )
             kb = InlineKeyboardMarkup(inline_keyboard=[[
@@ -3714,9 +3714,9 @@ async def wd_admin_link(message: Message, state: FSMContext):
     if CHANNEL_ID_TASKS and payout_fid:
         try:
             rich = InputRichMessage(
-                html=_rh(f'<img src="tg://photo?id=payout"/><h1>{EMOJI["money"]} Успешный вывод!</h1><br>'
-                         f'{EMOJI["user"]} ID: <code>{pend["user_id"]}</code><br>'
-                         f'{EMOJI["wallet"]} Сумма: {amt_disp} ({m_name})'),
+                html=_rh(f'<img src="tg://photo?id=payout"/><h1>{EMOJI['money']} Успешный вывод!</h1><br>'
+                         f'{EMOJI['user']} ID: <code>{pend["user_id"]}</code><br>'
+                         f'{EMOJI['wallet']} Сумма: {amt_disp} ({m_name})'),
                 media=[InputRichMessageMedia(id="payout", media=InputMediaPhoto(media=payout_fid))]
             )
             await bot.send_rich_message(int(CHANNEL_ID_TASKS), rich)
@@ -4129,17 +4129,17 @@ async def _piggy_announce_rich(ev, winners, all_rows, pool_usd: float) -> None:
     period_for_title = period_name.lower()
     html = (
         f'<img src="tg://photo?id=piggy_result"/>'
-        f'<h1>{EMOJI["trophy"]} <b>Итоги {escape(period_for_title)} копилочки</b></h1>'
-        f'<blockquote>{EMOJI["clock"]} <b>{period_range}</b></blockquote><br>'
-        f'{EMOJI["gift"]} <b>Призовой фонд: {pool_usd_floor:.2f} {E_USDT} / {pool_stars_floor:.2f} {E_STAR}</b><br>'
-        f'{EMOJI["group"]} <b>Всего участников: {total_participants}</b><br>'
-        f'{EMOJI["sparkles"]} <b>Всего билетов: {total_tickets}</b><br>'
-        f'{EMOJI["profile"]} <b>Победители:</b>'
+        f'<h1>{EMOJI['trophy']} <b>Итоги {escape(period_for_title)} копилочки</b></h1>'
+        f'<blockquote>{EMOJI['clock']} <b>{period_range}</b></blockquote><br>'
+        f'{EMOJI['gift']} <b>Призовой фонд: {pool_usd_floor:.2f} {E_USDT} / {pool_stars_floor:.2f} {E_STAR}</b><br>'
+        f'{EMOJI['group']} <b>Всего участников: {total_participants}</b><br>'
+        f'{EMOJI['sparkles']} <b>Всего билетов: {total_tickets}</b><br>'
+        f'{EMOJI['profile']} <b>Победители:</b>'
         f'<blockquote>'
         + "<br>".join(table_rows)
         + f'</blockquote><br>'
-        f'{EMOJI["rocket"]} <b>Новая зимняя копилочка запустилась!</b><br>'
-        f'{EMOJI["clock"]} <b>Время проведения: {next_range}</b>'
+        f'{EMOJI['rocket']} <b>Новая зимняя копилочка запустилась!</b><br>'
+        f'{EMOJI['clock']} <b>Время проведения: {next_range}</b>'
     )
     # Используем фото итогов копилки (results_fid) для каналов
     admin_results_fid = ev[10] if len(ev) > 10 else ""  # results_fid is 11th column (index 10)
@@ -4278,14 +4278,14 @@ async def cmd_test_piggy_results(message: Message):
 def _piggy_pb(pct: float, segments: int = 10) -> str:
     pct = max(0.0, min(100.0, pct))
     seg = 100.0 / segments
-    bar = EMOJI["pb_start"]
+    bar = EMOJI['pb_start']
     for i in range(segments - 2):
         f = pct - i * seg
-        bar += EMOJI["pb_mid_full"] if f >= seg else \
-            EMOJI["pb_mid_half"] if f >= seg / 2 else EMOJI["pb_mid_empty"]
+        bar += EMOJI['pb_mid_full'] if f >= seg else \
+            EMOJI['pb_mid_half'] if f >= seg / 2 else EMOJI['pb_mid_empty']
     f = pct - (segments - 2) * seg
-    bar += EMOJI["pb_end_full"] if f >= seg else \
-        EMOJI["pb_end_half"] if f >= seg / 2 else EMOJI["pb_end_empty"]
+    bar += EMOJI['pb_end_full'] if f >= seg else \
+        EMOJI['pb_end_half'] if f >= seg / 2 else EMOJI['pb_end_empty']
     return bar
 
 
@@ -4884,7 +4884,7 @@ async def _render_piggy_winners(callback: CallbackQuery, idx: int = 0):
     html = (f'<img src="tg://photo?id=piggy_result"/>'
             f"<h1>{EMOJI['trophy']} Победители</h1><br>"
             f"<blockquote>{EMOJI['clock']} <b>{period_range}</b></blockquote><br>"
-            f'{EMOJI["profile"]} <b>Победители {period_for_title} копилочки:</b>'
+            f'{EMOJI['profile']} <b>Победители {period_for_title} копилочки:</b>'
             f'<blockquote>'
             + ("<br>".join(lines) if lines else "<b>Победителей нет</b>")
             + f'</blockquote>')
@@ -5369,19 +5369,19 @@ async def cmd_stats(message: Message):
     
     html = (
         '<img src="tg://photo?id=adm"/><br>'
-        f'<h1>{EMOJI["chart"]} FLOWLY Admin Dashboard</h1><br>'
-        f'<blockquote>{EMOJI["note"]} <b>Курс:</b> 1$ = {usd_rub:.2f}₽ | {EMOJI["clock"]} {time.strftime("%d.%m.%Y %H:%M", time.localtime(now))}</blockquote><br>'
+        f'<h1>{EMOJI['chart']} FLOWLY Admin Dashboard</h1><br>'
+        f'<blockquote>{EMOJI['note']} <b>Курс:</b> 1$ = {usd_rub:.2f}₽ | {EMOJI['clock']} {time.strftime("%d.%m.%Y %H:%M", time.localtime(now))}</blockquote><br>'
         
-        f'{EMOJI["user"]} <b>Пользователи</b>'
+        f'{EMOJI['user']} <b>Пользователи</b>'
         f'<table striped compact>' + "".join(rows_main) + '</table><br>'
         
-        f'{EMOJI["money"]} <b>Заработок пользователей</b>'
+        f'{EMOJI['money']} <b>Заработок пользователей</b>'
         f'<table striped compact>' + "".join(rows_earnings) + '</table><br>'
         
-        f'{EMOJI["growth"]} <b>ИТОГО: Прибыль владельца</b>'
+        f'{EMOJI['growth']} <b>ИТОГО: Прибыль владельца</b>'
         f'<table striped compact>' + "".join(rows_profit) + '</table><br>'
         
-        f'{EMOJI["piggy"]} <b>Копилка</b>'
+        f'{EMOJI['piggy']} <b>Копилка</b>'
         f'<table striped compact>' + "".join(rows_piggy) + '</table>'
     )
     
@@ -5497,8 +5497,8 @@ async def admin_users(callback: CallbackQuery):
     rows_langs = [_adm_row(lang.upper() if lang else "?", f"{cnt:,}") for lang, cnt in lang_stats] or [_adm_row("Нет данных", "")]
     
     html = (
-        f'<h1>{EMOJI["user"]} Пользователи</h1><br>'
-        f'<blockquote>{EMOJI["chart"]} <b>Детальная статистика пользователей</b></blockquote><br>'
+        f'<h1>{EMOJI['user']} Пользователи</h1><br>'
+        f'<blockquote>{EMOJI['chart']} <b>Детальная статистика пользователей</b></blockquote><br>'
         
         f'<b>Общее</b>'
         f'<table striped compact>' + "".join(rows_main) + '</table><br>'
@@ -5603,8 +5603,8 @@ async def admin_refs(callback: CallbackQuery):
     top_lines = "\n".join(top_ref_data) if top_ref_data else "<b>Пока нет данных</b>"
     
     html = (
-        f'<h1>{EMOJI["group"]} Реферальная программа</h1><br>'
-        f'<blockquote>{EMOJI["chart"]} <b>Статистика по уровням и заработок</b></blockquote><br>'
+        f'<h1>{EMOJI['group']} Реферальная программа</h1><br>'
+        f'<blockquote>{EMOJI['chart']} <b>Статистика по уровням и заработок</b></blockquote><br>'
         
         f'<b>Общая</b>'
         f'<table striped compact>' + "".join(rows_main) + '</table><br>'
@@ -5699,15 +5699,17 @@ async def admin_sponsors(callback: CallbackQuery):
             else:
                 earned_display = f"{earned_rub:,.2f}₽"
             
+            tasks_emoji = EMOJI['tasks']
+            money_emoji = EMOJI['money']
             sections.append(
-                f'<b>{EMOJI["tab_sponsors"]} {name}</b>'
+                f'<b>{EMOJI['tab_sponsors']} {name}</b>'
                 f'<table striped compact>'
-                f'{_adm_row(f"{EMOJI[\'tasks\']} Подписок", f"{subs:,}")}'
-                f'{_adm_row(f"{EMOJI[\'money\']} Заработано", earned_display)}'
+                f'{_adm_row(f"{tasks_emoji} Подписок", f"{subs:,}")}'
+                f'{_adm_row(f"{money_emoji} Заработано", earned_display)}'
                 f'</table><br>'
             )
         except Exception as e:
-            sections.append(f'<b>{EMOJI["cross"]} {source.upper()}</b>: ошибка — {e}<br>')
+            sections.append(f'<b>{EMOJI['cross']} {source.upper()}</b>: ошибка — {e}<br>')
     
     # Also get pool metrics for issued/subscribed counts
     from sponsors_core.stats import pool_metrics
@@ -5716,8 +5718,8 @@ async def admin_sponsors(callback: CallbackQuery):
     subs_all = sum(s.get("subscribed", 0) for src, s in pool["by_source"].items())
     
     html = (
-        f'<h1>{EMOJI["tab_sponsors"]} Спонсоры / Задания</h1><br>'
-        f'<blockquote>{EMOJI["chart"]} <b>Статистика по каждому сервису</b></blockquote><br>'
+        f'<h1>{EMOJI['tab_sponsors']} Спонсоры / Задания</h1><br>'
+        f'<blockquote>{EMOJI['chart']} <b>Статистика по каждому сервису</b></blockquote><br>'
         
         f'<b>ИТОГО: Подписок {total_subs:,} | Заработано {total_revenue_rub:,.2f}₽</b>'
         f'<table striped compact>'
@@ -5745,11 +5747,11 @@ async def admin_tasks(callback: CallbackQuery):
         return
     
     html = (
-        f'<h1>{EMOJI["tasks"]} Задания (новая система)</h1><br>'
-        f'<blockquote>{EMOJI["info"]} <b>В разработке</b></blockquote><br>'
+        f'<h1>{EMOJI['tasks']} Задания (новая система)</h1><br>'
+        f'<blockquote>{EMOJI['info']} <b>В разработке</b></blockquote><br>'
         f'<b>Здесь будет новый тип заданий с более высокой наградой,</b><br>'
         f'<b>для выполнения которых нужен ряд определённых действий.</b><br><br>'
-        f'{EMOJI["clock"]} <i>Ожидайте обновлений...</i>'
+        f'{EMOJI['clock']} <i>Ожидайте обновлений...</i>'
     )
     
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -5842,8 +5844,8 @@ async def admin_piggy(callback: CallbackQuery):
     top_lines = "\n".join(top_data) if top_data else "<b>Пока нет победителей</b>"
     
     html = (
-        f'<h1>{EMOJI["piggy"]} Копилка</h1><br>'
-        f'<blockquote>{EMOJI["chart"]} <b>Статистика Новогодней/Сезонной копилки</b></blockquote><br>'
+        f'<h1>{EMOJI['piggy']} Копилка</h1><br>'
+        f'<blockquote>{EMOJI['chart']} <b>Статистика Новогодней/Сезонной копилки</b></blockquote><br>'
         
         f'<b>Общая</b>'
         f'<table striped compact>' + "".join(rows_main) + '</table><br>'
@@ -5934,8 +5936,8 @@ async def admin_tops(callback: CallbackQuery):
         return f'<b>{title}</b><br><blockquote>{"<br>".join(lines)}</blockquote><br>'
     
     html = (
-        f'<h1>{EMOJI["trophy"]} Топы</h1><br>'
-        f'<blockquote>{EMOJI["chart"]} <b>Различные рейтинги игроков</b></blockquote><br>'
+        f'<h1>{EMOJI['trophy']} Топы</h1><br>'
+        f'<blockquote>{EMOJI['chart']} <b>Различные рейтинги игроков</b></blockquote><br>'
         
         + await format_top(f"{EMOJI['tasks']} Топ подписок (24ч)", top_subs_24h, "подписок")
         + await format_top(f"{EMOJI['tasks']} Топ подписок (все время)", top_subs_all, "подписок")
@@ -6051,8 +6053,8 @@ async def admin_audit(callback: CallbackQuery):
     lines = lines[:per_page]
     
     html = (
-        f'<h1>{EMOJI["clipboard"]} Аудит действий</h1><br>'
-        f'<blockquote>{EMOJI["chart"]} <b>Последние 500 действий (стр. {page+1}/{total_pages})</b></blockquote><br>'
+        f'<h1>{EMOJI['clipboard']} Аудит действий</h1><br>'
+        f'<blockquote>{EMOJI['chart']} <b>Последние 500 действий (стр. {page+1}/{total_pages})</b></blockquote><br>'
         f'<blockquote>{"<br>".join(lines) if lines else "<b>Нет действий</b>"}</blockquote>'
     )
     
@@ -6081,8 +6083,8 @@ async def admin_moderation(callback: CallbackQuery):
         return
     
     html = (
-        f'<h1>{EMOJI["shield"]} Модерация</h1><br>'
-        f'<blockquote>{EMOJI["info"]} <b>Инструменты модерации</b></blockquote><br>'
+        f'<h1>{EMOJI['shield']} Модерация</h1><br>'
+        f'<blockquote>{EMOJI['info']} <b>Инструменты модерации</b></blockquote><br>'
     )
     
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -6176,18 +6178,18 @@ async def admin_check_user_process(message: Message, state: FSMContext):
     chain_text = " → ".join([f"L{l}: <a href='tg://user?id={uid}'><b>{escape(name)}</b></a>" for l, uid, name in chain]) or "нет"
     
     html = (
-        f'<h1>{EMOJI["search"]} Профиль: {_clickable_name(target_id, u.get("full_name"), u.get("username"))}</h1><br>'
+        f'<h1>{EMOJI['search']} Профиль: {_clickable_name(target_id, u.get("full_name"), u.get("username"))}</h1><br>'
         f'<table striped compact>'
         f'{_adm_row("ID", f"<code>{target_id}</code>")}'
         f'{_adm_row("Username", f"@{u.get("username") or "—"}")}'
         f'{_adm_row("Валюта", u.get("currency") or "не выбрана")}'
-        f'{_adm_row(f"{EMOJI["wallet"]} Баланс", f"${u.get("balance", 0):.4f}")}'
-        f'{_adm_row(f"{EMOJI["clock"]} Холд", f"${u.get("held_balance", 0):.4f}")}'
-        f'{_adm_row(f"{EMOJI["tasks"]} Подписок", f"{subs}")}'
-        f'{_adm_row(f"{EMOJI["group"]} Реф. заработок", f"${ref_earned:.2f}")}'
-        f'{_adm_row(f"{EMOJI["group"]} Приглашено", f"{invited}")}'
-        f'{_adm_row(f"{EMOJI["money"]} Выведено", f"${withdrawn:.2f}")}'
-        f'{_adm_row(f"{EMOJI["piggy"]} Побед в копилке", f"{piggy_wins}")}'
+        f'{_adm_row(f"{EMOJI['wallet']} Баланс", f"${u.get("balance", 0):.4f}")}'
+        f'{_adm_row(f"{EMOJI['clock']} Холд", f"${u.get("held_balance", 0):.4f}")}'
+        f'{_adm_row(f"{EMOJI['tasks']} Подписок", f"{subs}")}'
+        f'{_adm_row(f"{EMOJI['group']} Реф. заработок", f"${ref_earned:.2f}")}'
+        f'{_adm_row(f"{EMOJI['group']} Приглашено", f"{invited}")}'
+        f'{_adm_row(f"{EMOJI['money']} Выведено", f"${withdrawn:.2f}")}'
+        f'{_adm_row(f"{EMOJI['piggy']} Побед в копилке", f"{piggy_wins}")}'
         f'{_adm_row("Реф. цепочка", chain_text)}'
         f'</table>'
     )
