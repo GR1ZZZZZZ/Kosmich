@@ -1316,29 +1316,34 @@ def _rich_html(bot_me, user: dict, ucur: str, balance_usd: float, paid_usd: floa
     held = fmt_rich(held_usd, ucur)
     chan = f'<a href="{CHANNEL_URL}">в канале</a>' if CHANNEL_URL else "канале"
     chk = balance_usd + held_usd
+    check_emoji = EMOJI['check']
+    wallet_emoji = EMOJI['wallet']
+    clock_emoji = EMOJI['clock']
+    eyes_emoji = EMOJI['eyes']
+    rocket_emoji = EMOJI['rocket']
     if ucur == "stars":
         lbl, tgt = _check_stars(chk / USD_PER_STAR)
         rem = tgt - chk / USD_PER_STAR
         subs_n = max(1, round(rem * USD_PER_STAR / SUB_PAYOUT_USD))
-        check_row = (f'<tr><td><b>{EMOJI['check']} До {lbl} {_trim2(tgt)} {E_STAR}</b></td>'
+        check_row = (f'<tr><td><b>{check_emoji} До {lbl} {_trim2(tgt)} {E_STAR}</b></td>'
                      f'<td align="right"><b>≈ {subs_n} подписок</b></td></tr>')
     else:
         tgt = _check_usd(chk)
         rem = tgt - chk
         subs_n = max(1, round(rem / SUB_PAYOUT_USD))
-        check_row = (f'<tr><td><b>{EMOJI['check']} До чека {_trim2(tgt)}$</b></td>'
+        check_row = (f'<tr><td><b>{check_emoji} До чека {_trim2(tgt)}$</b></td>'
                      f'<td align="right"><b>≈ {subs_n} подписок</b></td></tr>')
     return (
         '<img src="tg://photo?id=card"/>'
         f'<h1>{bname}</h1>'
         f'<b>С возвращением, {full}!</b>'
         '<table compact>'
-        f'<tr><td><b>{EMOJI['wallet']} Баланс</b></td><td align="right"><b>{bal}</b></td></tr>'
-        f'<tr><td><b>{EMOJI['clock']} На удержании</b></td><td align="right"><b>{held}</b></td></tr>'
+        f'<tr><td><b>{wallet_emoji} Баланс</b></td><td align="right"><b>{bal}</b></td></tr>'
+        f'<tr><td><b>{clock_emoji} На удержании</b></td><td align="right"><b>{held}</b></td></tr>'
         f'{check_row}'
         '</table>'
-        f'<b>{EMOJI['eyes']} Задания, профиль и рефералка — кнопками ниже</b><br><br>'
-        f'<b>{EMOJI['rocket']} Все выплаты бота — {chan}</b>'
+        f'<b>{eyes_emoji} Задания, профиль и рефералка — кнопками ниже</b><br><br>'
+        f'<b>{rocket_emoji} Все выплаты бота — {chan}</b>'
     )
 
 
