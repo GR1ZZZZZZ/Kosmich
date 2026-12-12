@@ -1497,8 +1497,12 @@ async def cmd_start(message: Message, state: FSMContext):
         row = await cur.fetchone()
         if not row:
             await db.execute(
-                "INSERT INTO users (user_id, username, full_name, currency, balance, referrer_id, created_at) "
-                "VALUES (?, ?, ?, NULL, 0, ?, ?)",
+                """INSERT INTO users (user_id, username, full_name, currency, balance, referrer_id, created_at)
+                   VALUES (?, ?, ?, NULL, 0, ?, ?)
+                   ON CONFLICT(user_id) DO UPDATE SET
+                       username=excluded.username,
+                       full_name=excluded.full_name,
+                       referrer_id=COALESCE(NULLIF(users.referrer_id, ''), excluded.referrer_id)""",
                 (user_id, username, full_name, referrer_id, int(time.time())))
         else:
             await db.execute(
