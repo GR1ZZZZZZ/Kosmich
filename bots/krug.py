@@ -103,8 +103,8 @@ class LazyProxyAiohttpSession(AiohttpSession):
 from dotenv import load_dotenv
 load_dotenv()
 
-# Database path relative to this script's location
-DB_PATH = Path(__file__).parent / "data" / "krug_users.db"
+# Database path - configurable via env for Amvera
+DB_PATH = Path(os.getenv("DB_PATH_KRUG", "/data/krug_users.db"))
 
 def get_db_path() -> str:
     """Get absolute path to database file"""

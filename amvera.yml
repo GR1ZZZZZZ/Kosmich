@@ -28,9 +28,9 @@ env:
   - name: WEBHOOK_PORT
     value: "8080"
   - name: DB_PATH_TASKS
-    value: "data/tasks_users.db"
+    value: "/data/tasks_users.db"
   - name: SPONSORS_DB_PATH
-    value: "data/sponsors.db"
+    value: "/data/sponsors.db"
   - name: HELP_PHOTO_FID
     value: ""
   - name: TASKS_REF_CARD_FID
@@ -82,8 +82,5 @@ env:
   - name: TASKS_TOP_FID_TASKS_STARS
     value: ""
 
-# Persistent volumes for databases
-volumes:
-  - name: data
-    path: /app/bots/data
-    size: 1Gi
+run:
+  persistenceMount: /data
