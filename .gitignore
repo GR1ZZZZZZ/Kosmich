@@ -27,3 +27,6 @@ bots/data/bots/
 # Backup files
 *.db.bak*
 *.db.bak
+
+# Local env (not for repo)
+.env
