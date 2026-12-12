@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Nebula Casino</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #0b0f1a;
+    color: white;
+}
+
+/* ОБЩИЙ КОНТЕЙНЕР (ВОТ ОНО — ПУСТЫЕ БОКА) */
+.wrapper {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+/* HEADER */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 0;
+}
+
+/* ЛЕВАЯ ЧАСТЬ */
+.left {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.logo {
+    font-weight: bold;
+    font-size: 18px;
+    background: #1f2a44;
+    padding: 8px 12px;
+    border-radius: 10px;
+}
+
+/* NAV */
+.nav {
+    display: flex;
+    gap: 10px;
+}
+
+.nav button {
+    background: #141c2f;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 10px;
+    color: #ccc;
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.nav button:hover {
+    background: #2b3560;
+    color: white;
+}
+
+/* ПРАВАЯ ЧАСТЬ */
+.right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.balance {
+    background: #141c2f;
+    padding: 7px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+}
+
+.avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #2b3560;
+}
+
+/* ОСНОВНОЙ КОНТЕНТ */
+.container {
+    margin-top: 20px;
+}
+
+/* БАННЕР */
+.banner {
+    background: #141c2f;
+    border-radius: 15px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.banner h3 {
+    margin: 0 0 5px;
+    font-size: 16px;
+}
+
+.banner small {
+    color: #888;
+}
+
+.banner button {
+    float: right;
+    padding: 6px 12px;
+    background: #3b82f6;
+    border: none;
+    border-radius: 8px;
+    color: white;
+    cursor: pointer;
+}
+
+/* БОЛЬШОЙ БАННЕР */
+.big-banner {
+    background: linear-gradient(90deg, #1a1a40, #3b1c6e);
+    border-radius: 15px;
+    padding: 30px;
+    margin-bottom: 25px;
+}
+
+/* SECTION */
+.section {
+    margin-bottom: 25px;
+}
+
+.section-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.section-header span {
+    color: #777;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+/* GRID */
+.grid {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+}
+
+.card {
+    min-width: 150px;
+    height: 200px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #1e293b, #334155);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0 10px #8b5cf6;
+}
+</style>
+
+</head>
+<body>
+
+<div class="wrapper">
+
+    <div class="header">
+
+        <div class="left">
+            <div class="logo">🌌 Nebula</div>
+
+            <div class="nav">
+                <button>🎰 Слоты</button>
+                <button>🎥 Live-игры</button>
+                <button>🎮 Другие режимы</button>
+                <button>🏆 Турнир</button>
+            </div>
+        </div>
+
+        <div class="right">
+            <div class="balance">💰 0.02₽</div>
+            <div class="avatar"></div>
+        </div>
+
+    </div>
+
+    <div class="container">
+
+        <!-- маленький баннер -->
+        <div class="banner">
+            <button>Подробнее</button>
+            <h3>Ежедневный турнир по слотам</h3>
+            <small>51000 RUB • 6 часов</small>
+        </div>
+
+        <!-- большой баннер -->
+        <div class="big-banner">
+            <h2>Повышай ранг<br>делая ставки</h2>
+        </div>
+
+        <!-- новые слоты -->
+        <div class="section">
+            <div class="section-header">
+                <h4>🔥 Новые слоты</h4>
+                <span>Показать все</span>
+            </div>
+
+            <div class="grid">
+                <div class="card">Zeus</div>
+                <div class="card">Xmas</div>
+                <div class="card">Wizard</div>
+                <div class="card">Witch</div>
+                <div class="card">Valhalla</div>
+            </div>
+        </div>
+
+        <!-- слоты -->
+        <div class="section">
+            <div class="section-header">
+                <h4>🎰 Слоты</h4>
+                <span>Показать все</span>
+            </div>
+
+            <div class="grid">
+                <div class="card">Mine</div>
+                <div class="card">Rich</div>
+                <div class="card">Cat</div>
+                <div class="card">Mask</div>
+                <div class="card">Candy</div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+</body>
+</html>

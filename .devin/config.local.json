@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Exec(\"C:\\Program Files\\Git\\bin\\git.exe\")",
+      "Exec($g add)"
+    ]
+  }
+}

@@ -1,0 +1,162 @@
+"""Linkni — реф-линк на мини-апп, НЕ issue-задачи.
+
+Ссылка: https://telegram.me/linknibot/app?startapp=x_{sell_code}_{sub_code}
+sub_code кодирует бота и слот кнопки: krug_1/krug_2, hearts_1..., miner_1...
+
+Webhook (POST JSON):
+  {user_id, status: subscribed|not_subscribed|no_sponsors, sell_code, sub_code}
+  Подписи подтверждаются через API на момент «Проверить» — вебхук идёт
+  в статистику. Штрафов за отписку у Linkni нет.
+
+API:
+  GET https://go.linkni.me/api/subscriptions?code={sell}&user_id={uid}
+  -> [{user_id, status, sub_code, timestamp}]
+
+Конфиг: LINKNI_SELL_CODE (default 439tk), LINKNI_WEBHOOK_SECRET (опц.).
+"""
+import json
+import logging
+import os
+
+import aiosqlite
+import aiohttp
+
+from pathlib import Path
+
+from ..base import BaseAdapter
+from ..models import SubscriptionEvent
+from . import register
+from .traffy import _usd_rub_rate, _BOT_DB
+
+logger = logging.getLogger("sponsors.linkni")
+
+API_URL = "https://go.linkni.me/api/subscriptions"
+SELL_CODE = os.getenv("LINKNI_SELL_CODE", "439tk")
+WEBHOOK_SECRET = os.getenv("LINKNI_WEBHOOK_SECRET", "")
+SLOTS = 1  # число linkni-кнопок на экран (вторая кнопка — под другой адаптер позже)
+PAY_PER_SUB_USD = float(os.getenv("LINKNI_PAY_PER_SUB_USD", "0.006"))
+
+
+def sub_codes(bot_name: str) -> list[str]:
+    return [f"{bot_name}_{i}" for i in range(1, SLOTS + 1)]
+
+
+def link_for(sub_code: str) -> str:
+    return f"https://telegram.me/linknibot/app?startapp=x_{SELL_CODE}_{sub_code}"
+
+
+def links_for_bot(bot_name: str) -> list[str]:
+    return [link_for(sc) for sc in sub_codes(bot_name)]
+
+
+def event_key(e: dict) -> str:
+    return str(e.get("timestamp") or "") or json.dumps(e, sort_keys=True)
+
+
+async def fetch_events(user_id: int) -> list[dict]:
+    """Все события подписок юзера за последний час (API Linkni)."""
+    timeout = aiohttp.ClientTimeout(total=10)
+    async with aiohttp.ClientSession(timeout=timeout) as sess:
+        async with sess.get(API_URL, params={"code": SELL_CODE, "user_id": user_id}) as r:
+            if r.status != 200:
+                logger.info("linkni api user=%s -> HTTP %s", user_id, r.status)
+                return []
+            data = await r.json(content_type=None)
+    if isinstance(data, dict):
+        data = data.get("subscriptions") or data.get("data") or []
+    return [e for e in data if isinstance(e, dict)] if isinstance(data, list) else []
+
+
+async def subscribed_events(user_id: int, bot_name: str) -> list[dict]:
+    """Subscribed-события юзера по этому боту (sub_code = '{bot}_*').
+    Фильтр по sub_code: события других ботов/слотов не трогаем."""
+    try:
+        events = await fetch_events(user_id)
+    except Exception:
+        logger.exception("linkni fetch_events failed for user %s", user_id)
+        return []
+    out = []
+    for e in events:
+        if e.get("status") != "subscribed":
+            continue
+        sc = str(e.get("sub_code") or "")
+        if sc != bot_name and not sc.startswith(bot_name + "_"):
+            continue
+        out.append(e)
+    return list({event_key(e): e for e in out}.values())
+
+
+async def subscribed_keys(user_id: int, bot_name: str) -> list[str]:
+    return [event_key(e) for e in await subscribed_events(user_id, bot_name)]
+
+
+class LinkniAdapter(BaseAdapter):
+    code = "linkni"
+    has_webhooks = True
+
+    def __init__(self, cfg: dict | None = None):
+        super().__init__(cfg)
+
+    async def close(self):
+        pass
+
+    async def get_stats(self, date: str | None = None) -> dict:
+        """Оценка заработка: $0.006 за подписку (тариф Linkni) × курс ЦБ.
+        Считаем фактически выданные награды: subscription_stats(type='linkni',
+        action='completed') в users.db конкретного бота — это дедупленная
+        правда (вебхук и api-check пишут дубли в subscription_events)."""
+        bot = (self.cfg.get("bot_name") or "").lower()
+        subs = 0
+        db_file = _BOT_DB.get(bot)
+        if db_file:
+            path = Path(__file__).resolve().parents[2] / "data" / db_file
+            try:
+                async with aiosqlite.connect(path) as d:
+                    cur = await d.execute(
+                        "SELECT COUNT(*) FROM subscription_stats "
+                        "WHERE type='linkni' AND action='completed'")
+                    subs = (await cur.fetchone())[0] or 0
+            except Exception:
+                logger.exception("linkni get_stats count failed (bot=%s)", bot)
+        rate = 0.0
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as sess:
+                rate = await _usd_rub_rate(sess)
+        except Exception:
+            pass
+        if not rate:
+            rate = float(os.getenv("LINKNI_USD_RUB_RATE", "0") or 0)
+        earned_usd = subs * PAY_PER_SUB_USD
+        return {
+            "total_subs": subs,
+            "pay_per_sub_usd": PAY_PER_SUB_USD,
+            "usd_rub_rate": rate,
+            "total_earned_usd": round(earned_usd, 4),
+            "total_earned_rub": round(earned_usd * rate, 2),
+            "available_usd": 0.0,
+            "available_rub": 0.0,
+        }
+
+    async def parse_webhook(self, payload: dict) -> list[SubscriptionEvent]:
+        """{user_id, status, sell_code, sub_code} -> SubscriptionEvent.
+        subscribed/no_sponsors записываем в статистику; not_subscribed — пропуск."""
+        status = payload.get("status")
+        user_id = payload.get("user_id")
+        if not user_id or status not in ("subscribed", "no_sponsors"):
+            return []
+        sub_code = str(payload.get("sub_code") or "")
+        return [SubscriptionEvent(
+            source=self.code, user_id=int(user_id), action=status,
+            url=f"linkni://{sub_code}", chat_id=sub_code, raw=payload)]
+
+    def verify_webhook_signature(self, request, payload: dict) -> bool:
+        """Секрета у Linkni нет — проверяем sell_code (+ опц. LINKNI_WEBHOOK_SECRET)."""
+        if payload.get("sell_code") != SELL_CODE:
+            return False
+        if WEBHOOK_SECRET:
+            return (payload.get("secret") == WEBHOOK_SECRET
+                    or request.headers.get("X-Webhook-Secret") == WEBHOOK_SECRET)
+        return True
+
+
+register(LinkniAdapter)

@@ -1,0 +1,91 @@
+async def admin_checks_list_show(callback_query: CallbackQuery, page: int = 0):
+    """Paginated checks list with management options"""
+    if callback_query.from_user.id != ADMIN_ID:
+        await callback_query.answer("Нет доступа", show_alert=True)
+        return
+    
+    per_page = 15
+    offset = page * per_page
+    
+    async with aiosqlite.connect(get_db_path()) as db:
+        cursor = await db.execute(
+            "SELECT code, type, amount, max_uses, used_count, expires_at, created_at "
+            "FROM checks ORDER BY created_at DESC LIMIT ? OFFSET ?",
+            (per_page, offset)
+        )
+        checks = await cursor.fetchall()
+        
+        cursor = await db.execute("SELECT COUNT(*) FROM checks")
+        total = (await cursor.fetchone())[0]
+    
+    total_pages = (total + per_page - 1) // per_page
+    
+    def fmt_row(label: str, value: str) -> str:
+        return f"{label:<28} {value:>12}"
+    
+    def fmt_header(title: str) -> str:
+        return title
+    
+    def fmt_section(title: str, rows: list) -> str:
+        lines = [fmt_header(title)]
+        lines.append("─" * 44)
+        for r in rows:
+            lines.append(r)
+        lines.append("─" * 44)
+        return "\n".join(lines)
+    
+    if not checks:
+        text = f"<b>{EMOJI['gift']} Чеков нет</b>"
+    else:
+        rows = []
+        for code, check_type, amount, max_uses, used, expires, created in checks:
+            now_iso = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
+            is_active = used < max_uses and (not expires or expires > now_iso)
+            status = "✅" if is_active else "❌"
+            reward_emoji = EMOJI['coin'] if check_type == 'coins' else EMOJI['circle']
+            # Format time nicely - handle microseconds
+            if expires:
+                try:
+                    # Handle ISO format with or without microseconds
+                    exp_str = expires.split('.')[0]  # Remove microseconds
+                    exp_dt = datetime.fromisoformat(exp_str)
+                    expires_text = exp_dt.strftime('%d.%m %H:%M')
+                except:
+                    expires_text = expires
+            else:
+                expires_text = "бессрочно"
+            # Format created time
+            try:
+                created_str = created.split('.')[0]
+                created_dt = datetime.fromisoformat(created_str)
+                created_text = created_dt.strftime('%d.%m %H:%M')
+            except:
+                created_text = created
+            rows.append(fmt_row(f"{code[:8]} {amount}{reward_emoji} {status}", f"{used}/{max_uses} {created_text}"))
+        
+        first_code = checks[0][0] if checks else ''
+        text = (
+            f"<b>{EMOJI['gift']} Управление чеками:</b> (стр. {page + 1}/{total_pages})\n\n"
+            f"{fmt_section('', rows)}\n\n"
+            f"<b>Ссылка:</b> <code>https://t.me/{BOT_USERNAME}?start=check_{first_code}</code>"
+        )
+        text = "<pre>" + text + "</pre>"
+    
+    kb = InlineKeyboardBuilder()
+    if page > 0:
+        kb.add(InlineKeyboardButton(text="Назад", callback_data=f"admin_checks_manage_{page - 1}"))
+    if page < total_pages - 1:
+        kb.add(InlineKeyboardButton(text="Вперёд", callback_data=f"admin_checks_manage_{page + 1}"))
+    kb.row(InlineKeyboardButton(text="Обновить", callback_data=f"admin_checks_manage_{page}"))
+    kb.row(InlineKeyboardButton(text="В меню", callback_data="admin_checks"))
+    
+    # Add management buttons for each check
+    for code, check_type, amount, max_uses, used, expires, created in checks:
+        kb.row(
+            InlineKeyboardButton(text=f"🗑 {code[:12]}", callback_data=f"admin_check_del_{code}"),
+            InlineKeyboardButton(text=f"➕ Активации +5", callback_data=f"admin_check_add_uses_{code}"),
+            InlineKeyboardButton(text=f"👁 Статистика", callback_data=f"admin_check_stats_{code}")
+        )
+    
+    await edit_active_message(callback_query.message, text, kb, parse_mode='HTML', disable_web_page_preview=True)
+    await callback_query.answer()

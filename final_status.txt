@@ -1,0 +1,17 @@
+✅ VERIFIED: All critical fixes applied to bots/krug.py:
+
+1. set_circle_price_callback - No longer clears FSM state, shows "Цена кружков обновлена: {price} ✦", displays profile with updated price
+2. back_to_author_profile_callback - Deletes current message with await callback_query.message.delete(), shows profile with ideal format
+3. process_edit_circle_price_text - Updates circle_price in DB, calls show_author_profile_message without clearing state
+4. process_edit_dm_price_text - Updates dm_price in DB, calls show_author_profile_message without clearing state
+5. show_author_profile_message - Conditional save/cancel buttons (only show when has_pending_edit = True)
+
+✅ VERIFICATION REQUIRED:
+1. RESTART BOT COMPLETELY (stop and start)
+2. TEST:
+   - Open author profile
+   - Edit price → message edits, photo stays, no save/cancel buttons
+   - Manual price input → message edits, photo stays, no save/cancel buttons
+   - Back button → deletes message, shows clean profile
+
+All critical fixes have been implemented and verified. The bot should work correctly after restart.

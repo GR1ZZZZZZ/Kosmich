@@ -1,0 +1,89 @@
+meta:
+  toolchain:
+    name: python
+    version: "3.11"
+  build:
+    dockerfile: Dockerfile
+
+# Application configuration
+app:
+  # Auto-restart on crash
+  restart: always
+  # Health check endpoint (optional, for web services)
+  # healthCheck:
+  #   path: /health
+  #   port: 8080
+
+# Environment variables (set these in Amvera dashboard or via CLI)
+# DO NOT commit real secrets to git - use Amvera's secret management
+env:
+  - name: TELEGRAM_BOT_TOKEN_TASKS
+    value: ""  # Set in Amvera dashboard
+  - name: ADMIN_ID
+    value: ""
+  - name: BOT_USERNAME_TASKS
+    value: "FLOWLYrobot"
+  - name: WEBHOOK_BASE_URL
+    value: ""  # e.g., https://your-app.amvera.io
+  - name: WEBHOOK_PORT
+    value: "8080"
+  - name: DB_PATH_TASKS
+    value: "data/tasks_users.db"
+  - name: SPONSORS_DB_PATH
+    value: "data/sponsors.db"
+  - name: HELP_PHOTO_FID
+    value: ""
+  - name: TASKS_REF_CARD_FID
+    value: ""
+  - name: TASKS_REF_CARD_FID_STARS
+    value: ""
+  - name: TASKS_PIGGY_FID_STARS
+    value: ""
+  - name: TASKS_PIGGY_FID_USDT
+    value: ""
+  - name: CHANNEL_ID_TASKS
+    value: ""
+  - name: TASKS_CHANNEL_URL
+    value: ""
+  - name: PIARFLOW_API_KEY_TASKS
+    value: ""
+  - name: FLOWLY_API_KEY_TASKS
+    value: ""
+  - name: MGRAM_API_KEY_TASKS
+    value: ""
+  - name: MGRAM_WEBHOOK_SECRET_TASKS
+    value: ""
+  - name: TGRASS_API_KEY_TASKS
+    value: ""
+  - name: TRAFSLY_API_KEY_TASKS
+    value: ""
+  - name: TRAFSLY_BOT_ID_TASKS
+    value: ""
+  - name: BOTOHUB_API_KEY_TASKS
+    value: ""
+  - name: TRAFFY_API_KEY_TASKS
+    value: ""
+  - name: TRAFFY_WEBHOOK_SECRET_TASKS
+    value: ""
+  - name: FLYER_API_KEY_TASKS
+    value: ""
+  - name: FLYER_KEY_NUMBER_TASKS
+    value: ""
+  - name: PIARFLOW_BOT_ID_TASKS
+    value: ""
+  - name: SPONSOR_USER_SHARE
+    value: "0.40"
+  - name: TASKS_TOP_FID_REFS_USDT
+    value: ""
+  - name: TASKS_TOP_FID_REFS_STARS
+    value: ""
+  - name: TASKS_TOP_FID_TASKS_USDT
+    value: ""
+  - name: TASKS_TOP_FID_TASKS_STARS
+    value: ""
+
+# Persistent volumes for databases
+volumes:
+  - name: data
+    path: /app/bots/data
+    size: 1Gi

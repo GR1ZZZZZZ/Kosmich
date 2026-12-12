@@ -1,0 +1,29 @@
+.venv/
+__pycache__/
+*.pyc
+
+# Базы данных (локальные, с данными пользователей)
+*.db
+*.db-wal
+*.db-shm
+.freebuff/
+
+# Мусор
+failed_log.txt
+MilkGramBalance.txt
+Photo/
+Video/
+
+# Сгенерированные картинки результатов
+keno_result_*.png
+
+# IDE
+.idea/
+PROJECTS/krug/videos/
+
+# Runtime/deploy copies of bot sources
+bots/data/bots/
+
+# Backup files
+*.db.bak*
+*.db.bak
