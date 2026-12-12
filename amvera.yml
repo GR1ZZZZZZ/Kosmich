@@ -1,9 +1,9 @@
-meta:
-  toolchain:
-    name: python
-    version: "3.11"
-  build:
-    dockerfile: Dockerfile
+toolchain:
+  name: python
+  version: "3.11"
+
+build:
+  dockerfile: Dockerfile
 
 # Application configuration
 app:
