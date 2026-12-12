@@ -308,12 +308,6 @@ async def init_db():
         if "ref_code" not in cols:
             await db.execute("ALTER TABLE users ADD COLUMN ref_code TEXT")
         
-        # Add results_fid column to piggy_events for storing results image file_id
-        cur = await db.execute("PRAGMA table_info(piggy_events)")
-        pcols = {r[1] for r in await cur.fetchall()}
-        if "results_fid" not in pcols:
-            await db.execute("ALTER TABLE piggy_events ADD COLUMN results_fid TEXT DEFAULT ''")
-        
         await db.execute("""
         CREATE TABLE IF NOT EXISTS credits (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -357,7 +351,8 @@ async def init_db():
             pool_usd REAL DEFAULT 0,
             status TEXT DEFAULT 'active',
             created_at INTEGER DEFAULT 0,
-            finished_at INTEGER DEFAULT 0
+            finished_at INTEGER DEFAULT 0,
+            results_fid TEXT DEFAULT ''
         )
         """)
         await db.execute("""
@@ -2095,13 +2090,16 @@ async def profile_screen(callback: CallbackQuery):
                               icon_custom_emoji_id="5258236805890710909")],
     ])
     img = '<img src="tg://photo?id=pcard"/>' if png else ""
+    user_emoji = EMOJI['user']
+    wallet_emoji = EMOJI['wallet']
+    clock_emoji = EMOJI['clock']
     html = (
         f'{img}'
-        f'<h1>{EMOJI['user']} Профиль</h1>'
+        f'<h1>{user_emoji} Профиль</h1>'
         f'<br>'
-        f'<b>{EMOJI['wallet']} Доступно для вывода: '
+        f'<b>{wallet_emoji} Доступно для вывода: '
         f'{fmt_compact_rich(balance, ucur)}<br>'
-        f'{EMOJI['clock']} На удержании: '
+        f'{clock_emoji} На удержании: '
         f'{fmt_compact_rich(held, ucur)}</b>')
     # Edit current message in place (like back_to_card)
     if png:
