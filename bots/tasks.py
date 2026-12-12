@@ -256,8 +256,10 @@ if not TELEGRAM_BOT_TOKEN:
 
 if PROXY_URL and PROXY_URL.startswith("socks5://"):
     session = LazyProxyAiohttpSession(PROXY_URL)
+elif PROXY_URL:
+    session = AiohttpSession(proxy=PROXY_URL)
 else:
-    session = AiohttpSession(proxy=PROXY_URL) if PROXY_URL else AiohttpSession()
+    session = AiohttpSession()
 
 bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)
 dp = Dispatcher()
@@ -2632,8 +2634,10 @@ async def task_check(callback: CallbackQuery):
             # Проверяет только адаптер-источник: чужие адаптеры не могут
             # перетереть статус той же ссылки на unsubscribed
             if it["source"] not in _ADAPTERS:
-                _ADAPTERS[it["source"]] = get_adapter(
-                    it["source"], {"bot_name": "tasks", "proxy": PROXY_URL})
+                cfg = {"bot_name": "tasks"}
+                if PROXY_URL:
+                    cfg["proxy"] = PROXY_URL
+                _ADAPTERS[it["source"]] = get_adapter(it["source"], cfg)
             ad = _ADAPTERS.get(it["source"])
             statuses = (await ad.check_subscriptions(uid, [it["curl"]])
                         if ad and hasattr(ad, "check_subscriptions") else {})
@@ -3830,7 +3834,10 @@ async def _verify_still_unsub(source: str, user_id: int, url: str) -> bool:
         from sponsors_core.adapters import get_adapter
         from sponsors_core.models import Sponsor
         if source not in _ADAPTERS:
-            _ADAPTERS[source] = get_adapter(source, {"bot_name": "tasks", "proxy": PROXY_URL})
+            cfg = {"bot_name": "tasks"}
+            if PROXY_URL:
+                cfg["proxy"] = PROXY_URL
+            _ADAPTERS[source] = get_adapter(source, cfg)
         ad = _ADAPTERS.get(source)
         if not ad or not hasattr(ad, "verify_subscription"):
             return True
