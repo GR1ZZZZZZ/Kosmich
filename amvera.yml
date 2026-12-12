@@ -31,6 +31,12 @@ env:
     value: "/data/tasks_users.db"
   - name: SPONSORS_DB_PATH
     value: "/data/sponsors.db"
+  - name: DB_PATH_HEARTS
+    value: "/data/hearts_users.db"
+  - name: DB_PATH_MINER
+    value: "/data/miner_users.db"
+  - name: DB_PATH_KRUG
+    value: "/data/krug_users.db"
   - name: HELP_PHOTO_FID
     value: ""
   - name: TASKS_REF_CARD_FID
