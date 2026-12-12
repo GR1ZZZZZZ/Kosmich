@@ -105,10 +105,7 @@ load_dotenv()
 
 FLYER_KEY = "FL-EnPMsJ-DcImlT-eLiEcU-OIqaOU"
 
-PROXY_URL = os.getenv("PROXY_URL", "socks5://127.0.0.1:10808")
-
-# Создаем экземпляр сразу с ключом и прокси
-flyer = Flyer(FLYER_KEY, debug=True, proxy=PROXY_URL)
+PROXY_URL = os.getenv("PROXY_URL", "")
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN_HEARTS", "8910239239:AAEMtd9tu4bW6PJbfemTkgyKGgA9ATxHuY4")
 ADMIN_ID = int(os.getenv("ADMIN_ID", "8564635772"))
@@ -122,6 +119,10 @@ GIF_PRIZE = os.getenv("GIF_PRIZE", "AgACAgIAAxkBAAIT0Gp302Z2VQnGAwn5_q5mSFOYwrU0
 BONUS_TEXT = os.getenv("BONUS_TEXT", "@PrismG1fts")
 QUEUE_LOCK = asyncio.Lock()
 user_spin_lock = {}
+
+# Создаем экземпляр сразу с ключом и прокси
+flyer = Flyer(FLYER_KEY, debug=True, proxy=PROXY_URL if PROXY_URL else None)
+
 # OWN-спонсоры хранятся в БД (таблица own_sponsors). CHANNELS — кеш в памяти,
 # наполняется при старте из БД (load_own_sponsors) и после /add и /del.
 # Заказы own-спонсоров (лимит подписок) живут в общей БД пула own_orders.db,
@@ -133,8 +134,10 @@ ORDER_CHANNELS = []
 # Use lazy initialization to avoid "no running event loop" error at module import
 if PROXY_URL and PROXY_URL.startswith("socks5://"):
     session = LazyProxyAiohttpSession(PROXY_URL)
+elif PROXY_URL:
+    session = AiohttpSession(proxy=PROXY_URL)
 else:
-    session = AiohttpSession(proxy=PROXY_URL) if PROXY_URL else AiohttpSession()
+    session = AiohttpSession()
 
 bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)
 

@@ -143,14 +143,14 @@ def fmt_pre_row(label: str, value: str) -> str:
     return _adm_row(label, value)
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN_KRUG", "9276346814:AAF4dE9NjHlQE2LWEcfDjAwIYEUHvOwNadA")
 
-PROXY_URL = os.getenv("PROXY_URL", "socks5://127.0.0.1:10808")
+PROXY_URL = os.getenv("PROXY_URL", "")
 
-# Create custom session with ProxyConnector (ssl=False for SOCKS5 to avoid DECRYPTION_FAILED)
-# Use lazy initialization to avoid "no running event loop" error at module import
 if PROXY_URL and PROXY_URL.startswith("socks5://"):
     session = LazyProxyAiohttpSession(PROXY_URL)
+elif PROXY_URL:
+    session = AiohttpSession(proxy=PROXY_URL)
 else:
-    session = AiohttpSession(proxy=PROXY_URL) if PROXY_URL else AiohttpSession()
+    session = AiohttpSession()
 
 bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)
 
