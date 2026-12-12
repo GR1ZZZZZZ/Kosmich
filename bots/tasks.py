@@ -681,7 +681,12 @@ def generate_user_card(ucur: str, avatar_raw, full_name: str, username: str,
     return buf.getvalue()
 
 
+_font_cache = {}
+
 def _font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
+    key = (size, bold)
+    if key in _font_cache:
+        return _font_cache[key]
     names = [
         "arialbd.ttf" if bold else "arial.ttf",
         "C:/Windows/Fonts/arialbd.ttf" if bold else "C:/Windows/Fonts/arial.ttf",
@@ -692,10 +697,14 @@ def _font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
     ]
     for n in names:
         try:
-            return ImageFont.truetype(n, size)
+            f = ImageFont.truetype(n, size)
+            _font_cache[key] = f
+            return f
         except Exception:
             continue
-    return ImageFont.load_default()
+    f = ImageFont.load_default()
+    _font_cache[key] = f
+    return f
 
 
 def _truncate(text: str, font, max_w: int, draw) -> str:
