@@ -5702,8 +5702,8 @@ async def admin_sponsors(callback: CallbackQuery):
             sections.append(
                 f'<b>{EMOJI["tab_sponsors"]} {name}</b>'
                 f'<table striped compact>'
-                f'{_adm_row(f"{EMOJI["tasks"]} Подписок", f"{subs:,}")}'
-                f'{_adm_row(f"{EMOJI["money"]} Заработано", earned_display)}'
+                f'{_adm_row(f"{EMOJI[\"tasks\"]} Подписок", f"{subs:,}")}'
+                f'{_adm_row(f"{EMOJI[\"money\"]} Заработано", earned_display)}'
                 f'</table><br>'
             )
         except Exception as e:
