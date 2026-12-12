@@ -1,4 +1,5 @@
 
+import os
 import asyncio
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command
@@ -7,10 +8,13 @@ import time
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiogram.client.session.aiohttp import AiohttpSession
 # Настройка прокси
-PROXY_URL = "socks5://127.0.0.1:10808"
+PROXY_URL = os.getenv("PROXY_URL", "")
 
 # Создаем специальную сессию с прокси
-session = AiohttpSession(proxy=PROXY_URL)
+if PROXY_URL:
+    session = AiohttpSession(proxy=PROXY_URL)
+else:
+    session = AiohttpSession()
 
 TOKEN = "8979815689:AAFaW5LG4ucO5J0SQkrhjQjvJVm3ak-4a6Q"
 

@@ -41,9 +41,13 @@ class DepositState(StatesGroup):
 
 
 # --- Настройки ---
-PROXY_URL = "socks5://127.0.0.1:10808"
+import os
+PROXY_URL = os.getenv("PROXY_URL", "")
 
-session = AiohttpSession(proxy=PROXY_URL)
+if PROXY_URL:
+    session = AiohttpSession(proxy=PROXY_URL)
+else:
+    session = AiohttpSession()
 
 TELEGRAM_BOT_TOKEN = '8911363727:AAG3ShgBoa8-v6jUl3gSNeYzypGvEmURGuA'
 ADMIN_ID = 8564635772

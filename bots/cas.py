@@ -48,11 +48,13 @@ SPECIAL_MULTIPLIERS = {
     "2+2": 2.2,
 }
 
+import os
+PROXY_URL = os.getenv("PROXY_URL", "")
 
-PROXY_URL = "socks5://127.0.0.1:10808"
-
-
-session = AiohttpSession(proxy=PROXY_URL)
+if PROXY_URL:
+    session = AiohttpSession(proxy=PROXY_URL)
+else:
+    session = AiohttpSession()
 
 TELEGRAM_BOT_TOKEN = '8802875092:AAG5mG2PTvRiXuLAkzaZH-TcwJvXTGv8pKM'
 CRYPTO_TOKEN = "570524:AAThYZvJ1ROAYvZZKMgekbWfpmKdSt3CcIj"

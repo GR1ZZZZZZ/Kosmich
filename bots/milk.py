@@ -69,10 +69,14 @@ TELEGRAM_BOT_TOKEN = "8880122772:AAE5Q3YStr6ZVP5LyRFjSGPdeUbyMAHp2r8"
 CRYPTO_TOKEN = "551942:AA6gK7EuYw0DVkalzBOPnaBjetRLSPgcIlC"
 
 # Настройка прокси
-PROXY_URL = "socks5://127.0.0.1:10808"
+import os
+PROXY_URL = os.getenv("PROXY_URL", "")
 
 # Создаем специальную сессию с прокси
-session = AiohttpSession(proxy=PROXY_URL)
+if PROXY_URL:
+    session = AiohttpSession(proxy=PROXY_URL)
+else:
+    session = AiohttpSession()
 
 # Создаем бота с привязанной сессией
 bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)

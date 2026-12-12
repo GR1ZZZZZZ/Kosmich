@@ -107,8 +107,13 @@ def check_cooldown(user_id: int, seconds: int = 2):
     return True, 0
 
 
-PROXY_URL = "socks5://127.0.0.1:10808"
-session = AiohttpSession(proxy=PROXY_URL)
+import os
+PROXY_URL = os.getenv("PROXY_URL", "")
+
+if PROXY_URL:
+    session = AiohttpSession(proxy=PROXY_URL)
+else:
+    session = AiohttpSession()
 
 bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)
 dp = Dispatcher()

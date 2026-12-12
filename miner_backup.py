@@ -40,10 +40,14 @@ FLYER_KEY = "FL-EnPMsJ-DcImlT-eLiEcU-OIqaOU"
 flyer = Flyer(FLYER_KEY, debug=True)
 
 # Настройка прокси
-PROXY_URL = "socks5://127.0.0.1:10808"
+import os
+PROXY_URL = os.getenv("PROXY_URL", "")
 
 # Создаем специальную сессию с прокси
-session = AiohttpSession(proxy=PROXY_URL)
+if PROXY_URL:
+    session = AiohttpSession(proxy=PROXY_URL)
+else:
+    session = AiohttpSession()
 
 # Теперь смотрим, какие методы доступны у рабочего объекта
 print(dir(flyer))
