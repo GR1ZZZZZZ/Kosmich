@@ -265,9 +265,9 @@ bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)
 dp = Dispatcher()
 
 # Database paths - configurable via env for deployment (Amvera, etc.)
-DB_PATH = Path(os.getenv("DB_PATH_TASKS", "/data/tasks_users.db"))
+DB_PATH = Path(os.getenv("DB_PATH_TASKS", "bots/data/tasks_users.db"))
 ASSETS_DIR = Path(__file__).parent / "assets"
-SP_DB = Path(os.getenv("SPONSORS_DB_PATH", "/data/sponsors.db"))
+SP_DB = Path(os.getenv("SPONSORS_DB_PATH", "bots/data/sponsors.db"))
 
 
 def connect_db():

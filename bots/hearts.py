@@ -184,7 +184,7 @@ def _install_rich(bot: Bot) -> None:
 
 _install_rich(bot)
 dp = Dispatcher()
-DB_PATH = Path(os.getenv("DB_PATH_HEARTS", "/data/hearts_users.db"))
+DB_PATH = Path(os.getenv("DB_PATH_HEARTS", "bots/data/hearts_users.db"))
 
 def get_db_path() -> str:
     return str(DB_PATH)

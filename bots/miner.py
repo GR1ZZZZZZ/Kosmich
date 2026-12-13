@@ -181,7 +181,7 @@ def _install_rich(bot: Bot) -> None:
 
 _install_rich(bot)
 dp = Dispatcher()
-DB_PATH = Path(os.getenv("DB_PATH_MINER", "/data/miner_users.db"))
+DB_PATH = Path(os.getenv("DB_PATH_MINER", "bots/data/miner_users.db"))
 
 def get_db_path() -> str:
     return str(DB_PATH)

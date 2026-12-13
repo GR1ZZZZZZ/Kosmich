@@ -69,7 +69,9 @@ class SponsorIntegration:
 
     async def _load_own_sponsors(self):
         """Загрузка own-спонсоров из общей БД own_sponsors.db (read-only)."""
-        SPONSORS_DB = str(Path(__file__).resolve().parent.parent / "data" / "own_sponsors.db")
+        import os
+        DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+        SPONSORS_DB = os.getenv("OWN_SPONSORS_DB_PATH", str(DATA_DIR / "own_sponsors.db"))
         try:
             async with aiosqlite.connect(SPONSORS_DB) as sdb:
                 cur = await sdb.execute(

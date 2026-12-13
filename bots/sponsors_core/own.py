@@ -21,6 +21,11 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 SPONSORS_DB = str(DATA_DIR / "own_sponsors.db")
 ORDERS_DB = str(DATA_DIR / "own_orders.db")
 
+# Override with env for local development
+import os
+SPONSORS_DB = os.getenv("OWN_SPONSORS_DB_PATH", SPONSORS_DB)
+ORDERS_DB = os.getenv("OWN_ORDERS_DB_PATH", ORDERS_DB)
+
 SPONSOR_HOLD_SECONDS = 86400  # hold -> confirmed через 24ч
 
 

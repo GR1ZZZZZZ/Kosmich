@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .models import SubscriptionEvent
 
-DB_PATH = Path(os.getenv("SPONSORS_DB_PATH", "/data/sponsors.db"))
+DB_PATH = Path(os.getenv("SPONSORS_DB_PATH", "bots/data/sponsors.db"))
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS services (
