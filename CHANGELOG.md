@@ -1,5 +1,9 @@
 # MilkGram — Active Project
 
+**2026-12-13: tasks — JPEG cards + perf logging**
+- All 6 card renders (help/profile/main/top/piggy/wd) encode JPEG q90 instead of PNG: render_help_card 413ms→20ms, file 1.0MB→197KB; BufferedInputFile names .png→.jpg
+- Added `_tick()` perf helper; timing logs in help_screen (db+me/avatar/render/edit), back_to_card (avatar/render/edit), profile_screen (avatar/render/edit), _render_task (pool/edit) under `[perf]` prefix
+
 **2026-12-11: tasks — task text formatting + duplicate credit fix**
 - `_TASK_KIND_TXT`: добавлены эмодзи 🚀/💼, перенос строки `<br><br>` после "Проверить", счетчик заданий `{count}`; используем `format(count=total)` в рендере
 - `task_check`: защита от двойного начисления — перед уведомлением "Начислено" проверяем наличие записи в credits для этого url; если уже есть — показываем "Задание уже выполнено" вместо начисления

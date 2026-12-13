@@ -270,6 +270,12 @@ ASSETS_DIR = Path(__file__).parent / "assets"
 SP_DB = Path(os.getenv("SPONSORS_DB_PATH", "data/sponsors.db"))
 
 
+def _tick(label: str, t0: float) -> float:
+    """Лог времени шага обработки (мс), возвращает новый t0."""
+    logging.info("[perf] %s: %.0f ms", label, (time.time() - t0) * 1000)
+    return time.time()
+
+
 def connect_db():
     return aiosqlite.connect(DB_PATH, timeout=60)
 
@@ -677,7 +683,7 @@ def generate_user_card(ucur: str, avatar_raw, full_name: str, username: str,
                           fill=(240, 244, 252, 255), anchor="ls")
 
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "PNG")
+    img.convert("RGB").save(buf, "JPEG", quality=90)
     return buf.getvalue()
 
 
@@ -922,7 +928,7 @@ async def render_help_card(
             draw_star(draw, star_x, star_y, star_size, fill=color_24h)
 
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "PNG")
+    img.convert("RGB").save(buf, "JPEG", quality=90)
     return buf.getvalue()
 
 
@@ -1298,7 +1304,7 @@ async def render_card(user: dict, bot_me, ucur: str, balance_usd: float,
         draw.text((bx + bav_size + 18, by + 48), bsub, font=_font(24), fill=(190, 205, 220, 255))
 
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "PNG")
+    img.convert("RGB").save(buf, "JPEG", quality=90)
     return buf.getvalue()
 
 
@@ -1766,7 +1772,8 @@ async def help_screen(callback: CallbackQuery):
     
     bot_me = await bot.me()
     bname = escape(bot_me.first_name or bot_me.username or "Tasks")
-    
+    _t0 = _tick("help.db+me", time.time())
+
     # Get bot's avatar (cached by file_unique_id)
     avatar_bytes = None
     full_name = bot_me.first_name or "Tasks"
@@ -1777,7 +1784,8 @@ async def help_screen(callback: CallbackQuery):
             avatar_bytes = avatar_data[0]
     except Exception:
         pass
-    
+    _t0 = _tick("help.avatar", _t0)
+
     # Generate help card with stats rendered on background
     png = await render_help_card(
         total_users=total_users,
@@ -1793,6 +1801,7 @@ async def help_screen(callback: CallbackQuery):
         full_name=full_name,
         username=username,
     )
+    _t0 = _tick("help.render", _t0)
     
     html = f'<img src="tg://photo?id=help"/><h1>{bname}</h1>'
     
@@ -1829,13 +1838,13 @@ async def help_screen(callback: CallbackQuery):
             message_id=msg_id,
             rich_message=InputRichMessage(
                 html=_rh(html),
-                media=[InputRichMessageMedia(id="help", media=InputMediaPhoto(media=BufferedInputFile(png, "help.png")))]
+                media=[InputRichMessageMedia(id="help", media=InputMediaPhoto(media=BufferedInputFile(png, "help.jpg")))]
             ),
             reply_markup=kb
         )
     except Exception as e:
         print(f"help edit failed: {e}")
-        pass
+    _tick("help.edit", _t0)
     await callback.answer()
 
 
@@ -1899,6 +1908,7 @@ async def back_to_card(callback: CallbackQuery):
         _avatar(uid),
         _avatar(bot_me.id)
     )
+    _t0 = _tick("back.avatar", time.time())
 
     avail = _avail(user)
     held = _held(user)
@@ -1906,6 +1916,7 @@ async def back_to_card(callback: CallbackQuery):
     png = await render_card(
         user, bot_me, ucur, avail, uav, bav, held
     )
+    _t0 = _tick("back.render", _t0)
 
     html = _rich_html(
         bot_me, user, ucur, avail, paid, held
@@ -1930,7 +1941,7 @@ async def back_to_card(callback: CallbackQuery):
                     InputRichMessageMedia(
                         id="card",
                         media=InputMediaPhoto(
-                            media=BufferedInputFile(png, "card.png")
+                            media=BufferedInputFile(png, "card.jpg")
                         )
                     )
                 ]
@@ -1950,8 +1961,7 @@ async def back_to_card(callback: CallbackQuery):
     except Exception as e:
         logging.exception("Rich Message edit failed: %s", e)
         return
-
-
+    _tick("back.edit", _t0)
 
 
 def _rich_to_plain(html_text: str) -> str:
@@ -2119,9 +2129,11 @@ async def profile_screen(callback: CallbackQuery):
                ) SELECT COUNT(*) FROM refs""", (uid,))
         refs = (await cur.fetchone())[0] or 0
     uav = await _avatar(uid)
+    _t0 = _tick("profile.avatar", time.time())
     png = generate_user_card(
         ucur, uav[0], user.get("full_name") or "", user.get("username") or "",
         balance, subs, earned, refs)
+    _t0 = _tick("profile.render", _t0)
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
             text=f"Вывести: {bal}", callback_data="withdraw", style="success",
@@ -2146,6 +2158,7 @@ async def profile_screen(callback: CallbackQuery):
         await _edit_or_resend(callback, html, kb, png, "pcard")
     else:
         await _edit_or_resend(callback, html, kb)
+    _tick("profile.edit", _t0)
     await callback.answer()
 
 
@@ -2326,7 +2339,7 @@ def render_top_card(tpl, place: int, top_pct: float, avatar_raw,
     _c(count, 1376 * sx, 752.7 * sy, 58, 220 * sx)
 
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "PNG")
+    img.convert("RGB").save(buf, "JPEG", quality=90)
     return buf.getvalue()
 
 
@@ -2570,9 +2583,11 @@ async def _task_edit(callback: CallbackQuery, text: str, kb):
 
 
 async def _render_task(callback: CallbackQuery, uid: int, chat_id: int):
+    _t0 = time.time()
     user = await get_user(uid) or {}
     ucur = user.get("currency") or "usdt"
     st = await _task_state(uid, chat_id)
+    _t0 = _tick("tasks.pool", _t0)
     # Ensure queue is not empty (linkni should always be present)
     if not st["items"] or st["pos"] >= len(st["items"]):
         # Force refresh pool
@@ -2606,6 +2621,7 @@ async def _render_task(callback: CallbackQuery, uid: int, chat_id: int):
                               icon_custom_emoji_id="5258236805890710909")],
     ])
     await _task_edit(callback, text, kb)
+    _tick("tasks.edit", _t0)
 
 
 @dp.callback_query(F.data == "tasks")
@@ -4430,7 +4446,7 @@ def render_piggy_card(ucur: str, tpl, tickets: int, total_tickets: int,
               str(total_tickets), font=nfont, fill=_PIGGY_COLOR)
 
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "PNG")
+    img.convert("RGB").save(buf, "JPEG", quality=90)
     return buf.getvalue()
 
 
@@ -4669,7 +4685,7 @@ async def render_piggy_results(
                   txt, font=font, fill=white)
     
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "PNG")
+    img.convert("RGB").save(buf, "JPEG", quality=90)
     return buf.getvalue()
 
 
@@ -4696,7 +4712,7 @@ async def _edit_or_resend(callback: CallbackQuery, text: str, reply_markup=None,
             import hashlib
             fkey = f"fid:{media_id}:{hashlib.md5(png).hexdigest()}"
             fid = await _fid_get(fkey)
-            media = InputMediaPhoto(media=fid or BufferedInputFile(png, "image.png"))
+            media = InputMediaPhoto(media=fid or BufferedInputFile(png, "image.jpg"))
             await bot.edit_message_text(
                 chat_id=chat_id, message_id=msg_id,
                 rich_message=InputRichMessage(
@@ -4717,7 +4733,7 @@ async def _edit_or_resend(callback: CallbackQuery, text: str, reply_markup=None,
             pass
         try:
             if png and media_id:
-                media = InputMediaPhoto(media=BufferedInputFile(png, "image.png"))
+                media = InputMediaPhoto(media=BufferedInputFile(png, "image.jpg"))
                 await bot.send_rich_message(chat_id, InputRichMessage(html=_rh(text), media=[InputRichMessageMedia(id=media_id, media=media)]), reply_markup=reply_markup)
             else:
                 await bot.send_rich_message(chat_id, InputRichMessage(html=_rh(text)), reply_markup=reply_markup)
