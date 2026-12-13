@@ -734,36 +734,9 @@ async def render_help_card(
     import io
     import math
 
-    # Загружаем фон: сначала локальный файл, затем Telegram API
-    if not hasattr(render_help_card, "_bg_cache"):
-        render_help_card._bg_cache = None
-
-    if render_help_card._bg_cache is None:
-        # 1. Пробуем локальный файл
-        local_bg = ASSETS_DIR / "help_bg.jpg"
-        if local_bg.exists():
-            try:
-                render_help_card._bg_cache = Image.open(local_bg).convert("RGBA")
-            except Exception:
-                pass
-        
-        # 2. Фоллбек: Telegram API
-        if render_help_card._bg_cache is None:
-            from aiogram import Bot
-            from aiogram.client.session.aiohttp import AiohttpSession
-            session = AiohttpSession()
-            temp_bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)
-            try:
-                file = await temp_bot.get_file(HELP_PHOTO_FID)
-                data = await temp_bot.download_file(file.file_path)
-                raw = data.read() if hasattr(data, "read") else data
-                render_help_card._bg_cache = Image.open(io.BytesIO(raw)).convert("RGBA")
-            except Exception:
-                render_help_card._bg_cache = Image.new("RGBA", (1280, 770), (0, 0, 0, 0))
-            finally:
-                await temp_bot.session.close()
-
-    img = render_help_card._bg_cache.copy()
+    # Загружаем фон через унифицированную функцию
+    bg = await _load_bg_with_fallback("help_bg", HELP_PHOTO_FID)
+    img = bg.copy()
     draw = ImageDraw.Draw(img, "RGBA")
 
     # Шрифты
@@ -1059,9 +1032,51 @@ def _snowman(draw, cx, base_y, s):
 
 _BG_CACHE = {}
 _AVATAR_CACHE = {}
+_TOP_TPL = {}
+_WD_CARD_TPL_CACHE = {}
+_PIGGY_TPL = {}
+_PIGGY_RESULTS_TPL = {}
 
 
 _STARS_ICON = None
+
+
+def _load_bg_local(name: str) -> Image.Image | None:
+    """Загрузить фон из локального assets/name.jpg с кэшированием."""
+    if name in _BG_CACHE:
+        return _BG_CACHE[name].copy()
+    path = ASSETS_DIR / f"{name}.jpg"
+    if path.exists():
+        try:
+            img = Image.open(path).convert("RGBA")
+            _BG_CACHE[name] = img
+            return img.copy()
+        except Exception:
+            pass
+    return None
+
+
+async def _load_bg_with_fallback(local_name: str, fid: str) -> Image.Image:
+    """Сначала локальный файл, потом Telegram API."""
+    img = _load_bg_local(local_name)
+    if img is not None:
+        return img
+    if fid:
+        from aiogram import Bot
+        from aiogram.client.session.aiohttp import AiohttpSession
+        session = AiohttpSession()
+        temp_bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)
+        try:
+            file = await temp_bot.get_file(fid)
+            data = await temp_bot.download_file(file.file_path)
+            raw = data.read() if hasattr(data, "read") else data
+            img = Image.open(io.BytesIO(raw)).convert("RGBA")
+            return img
+        except Exception:
+            pass
+        finally:
+            await temp_bot.session.close()
+    return Image.new("RGBA", (1280, 770), (0, 0, 0, 0))
 
 
 def _stars_icon():
@@ -2236,16 +2251,12 @@ async def _top_tpl(section: str, ucur: str):
     key = (section, ucur)
     if key in _TOP_TPL:
         return _TOP_TPL[key]
-    img = None
+    
+    # Локальное имя файла: top_{section}_{ucur}.jpg
+    local_name = f"top_{section}_{ucur}"
     fid = TOP_FID.get(key)
-    if fid:
-        try:
-            f = await bot.get_file(fid)
-            data = await bot.download_file(f.file_path)
-            raw = data.read() if hasattr(data, "read") else data
-            img = Image.open(io.BytesIO(raw)).convert("RGBA")
-        except Exception as e:
-            print(f"top tpl download failed {key}: {e}")
+    img = await _load_bg_with_fallback(local_name, fid)
+    
     _TOP_TPL[key] = img
     return img
 
@@ -2790,16 +2801,13 @@ async def _wd_card_tpl(key: str):
     fid = _WD_CARD_TPL.get(key)
     if not fid:
         return None
-    try:
-        f = await bot.get_file(fid)
-        data = await bot.download_file(f.file_path)
-        raw = data.read() if hasattr(data, "read") else data
-        img = Image.open(io.BytesIO(raw)).convert("RGBA")
-        _WD_CARD_TPL_CACHE[key] = img
-        return img
-    except Exception as e:
-        print(f"wd card tpl download failed {key}: {e}")
-        return None
+    
+    # Локальное имя: wd_{key}.jpg
+    local_name = f"wd_{key}"
+    img = await _load_bg_with_fallback(local_name, fid)
+    
+    _WD_CARD_TPL_CACHE[key] = img
+    return img
 
 
 def _circle_avatar_with_ring(raw, size: int, accent_color):
@@ -4368,20 +4376,15 @@ _PIGGY_RESULTS_TPL_CACHE = {}
 
 async def _piggy_tpl(ucur: str):
     """Получить шаблон копилки (1729x910)."""
-    # Не кэшируем None, чтобы повторно пытаться загрузить при ошибке
     if ucur in _PIGGY_TPL and _PIGGY_TPL[ucur] is not None:
         return _PIGGY_TPL[ucur]
-    img = None
+    
+    # Локальное имя: piggy_{ucur}.jpg
+    local_name = f"piggy_{ucur}"
     fid = PIGGY_FID.get(ucur)
-    if fid:
-        try:
-            f = await bot.get_file(fid)
-            data = await bot.download_file(f.file_path)
-            raw = data.read() if hasattr(data, "read") else data
-            img = Image.open(io.BytesIO(raw)).convert("RGBA")
-        except Exception as e:
-            print(f"piggy tpl download failed: {e}")
-    if img is not None:
+    img = await _load_bg_with_fallback(local_name, fid)
+    
+    if img is not None and img.width > 0 and img.height > 0:
         _PIGGY_TPL[ucur] = img
     return img
 
@@ -4439,19 +4442,17 @@ async def _piggy_results_tpl() -> Image.Image | None:
     """Получить шаблон результатов Новогодней копилочки (1280x720)."""
     if "results" in _PIGGY_RESULTS_TPL_CACHE:
         return _PIGGY_RESULTS_TPL_CACHE["results"]
+    
+    # Локальное имя: piggy_results.jpg
+    local_name = "piggy_results"
     fid = _PIGGY_RESULTS_FID
     if not fid:
         return None
-    try:
-        f = await bot.get_file(fid)
-        data = await bot.download_file(f.file_path)
-        raw = data.read() if hasattr(data, "read") else data
-        img = Image.open(io.BytesIO(raw)).convert("RGBA")
-        _PIGGY_RESULTS_TPL_CACHE["results"] = img
-        return img
-    except Exception as e:
-        print(f"piggy results tpl download failed: {e}")
-        return None
+    
+    img = await _load_bg_with_fallback(local_name, fid)
+    
+    _PIGGY_RESULTS_TPL_CACHE["results"] = img
+    return img
 
 
 def _fit_text_in_box(draw: ImageDraw.Draw, text: str, box_w: float, box_h: float,
