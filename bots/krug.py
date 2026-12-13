@@ -156,6 +156,17 @@ bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)
 
 
 def _adm_d(delta) -> str:
+    if delta in (None, "", 0, "0"):
+        return ""
+    s = str(delta).strip().strip("()").replace(" ", "")
+    try:
+        v = int(float(s))
+    except (TypeError, ValueError):
+        return ""
+    if v > 0:
+        return f" <i>+{v}</i>"
+    if v < 0:
+        return f" <i>{v}</i>"
     return ""
 
 
@@ -470,6 +481,7 @@ EMOJI = {
     "premium_active": '<tg-emoji emoji-id="6028338546736107668">💎</tg-emoji>',
     "premium_none": '<tg-emoji emoji-id="5767199127775481841">💎</tg-emoji>',
     "eye": '<tg-emoji emoji-id="5258508428212445001">👁</tg-emoji>',
+    "note": '<tg-emoji emoji-id="5348573222394703417">📝</tg-emoji>',
     "user": '<tg-emoji emoji-id="5258011929993026890">👤</tg-emoji>',
     "add": '<tg-emoji emoji-id="5841719945687208823">➕</tg-emoji>',
     "shop": '<tg-emoji emoji-id="5280769763398671636">🛍</tg-emoji>',
@@ -1038,7 +1050,7 @@ TEXTS = {
         "k_b_p0_moi": "<b>{p0} Мои покупки</b>\n\n<b>{p1}/{p2} • Анкета автора</b>\n<b>{p3} Профиль {p4} • {p5} Личка {p6}</b>\n\n<b>{p7} {p8}</b>\n\n<b>{p9} {p10}</b>\n\n<b>{p11} Оценка: {p12} {p13} • {p14} {p15}</b>\n<b>{p16} Кружочков у автора: {p17}</b>\n<b>{p18} Купили профиль: {p19} раз</b>\n\n<b>{p20} Куплено: {p21}</b>\n{p22}",
         "k_b_p0_kommentarii": "<b>{p0} Комментарии к кружку</b>\n\n",
         "k_b_p0_p1_3": "<b>{p0} {p1}</b>\n\n<b>{p2} {p3}</b>\n\n<b>{p4} Оценка: {p5} {p6} • {p7} {p8}</b>\n<b>{p9} Кружочков у автора: {p10}</b>\n\n<b>{p11} Профиль: {p12} {p13}</b>\n<b>{p14} Личка: {p15}</b>\n\n<b>{p16} Купили: {p17} раз</b>\n\n<b><i>{p18} Покупка профиля открывает все кружочки этого автора</i></b>",
-        "k_b_p0_admin": "<b>{p0} Админ-панель</b>\n\nВыберите раздел:",
+        "k_b_p0_admin": "<h1>{p0} Админ-панель</h1><br><blockquote>{p0} Выберите раздел</blockquote>",
         "k_b_p0_profil": "<b>{p0} Профиль пользователя</b>\n\n{p1} <b>Имя:</b> {p2} ({p3})\n{p4} <b>ID:</b> <code>{p5}</code>\n{p6} <b>Язык:</b> {p7}\n{p8} <b>Премиум:</b> {p9}\n\n{p10} <b>Баланс:</b>\n├ {p11} <b>Монеты:</b> {p12:,} {p13} ({p14:,}₽)\n\n{p15} <b>Кружек просмотрено:</b> {p16:,}\n{p17} <b>Анкет просмотрено:</b> {p18:,}\n{p19} <b>Кружек загружено:</b> {p20:,} (на модерации: {p21:,})\n{p22} <b>Лайков:</b> {p23:,} | {p24} <b>Дизлайков:</b> {p25:,}\n{p26} <b>Профиля просмотрено:</b> {p27:,}\n{p28} <b>Куплено профилей:</b> {p29:,} | {p30} <b>Куплено личек:</b> {p31:,}\n{p32} <b>Заработано:</b> {p33:,} {p34} ({p35:,}₽)\n\n{p36} <b>Рефералы:</b>\n├ {p37} <b>Приглашено:</b> {p38:,}\n├ {p39} <b>Завершили:</b> {p40:,}\n└ {p41} <b>Заработано:</b> {p42:,} {p43} ({p44:,}₽)\n\n{p45} <b>Финансы:</b>\n├ {p46} <b>Пополнение баланса:</b> {p47:,}₽\n├ {p48} <b>Куплено премиума:</b> {p49:,}₽\n└ {p50} <b>Реф. заработок:</b> {p51:,}₽\n{p52}\n\n{p53} <b>История операций:</b>\n{p54}",
         "k_b_p0_tranzakcii": "<b>{p0} Транзакции пользователя {p1} {p2} (ID: {p3})</b>\n\n",
         "k_b_p0_polzovateli": "<b>{p0} Пользователи</b>  {p1}\n\n{p2}\n\n{p3}\n\n{p4}\n\n{p5}",
@@ -2241,7 +2253,7 @@ TEXTS = {
         "k_b_p0_moi": "<b>{p0} My purchases</b>\n\n<b>{p1}/{p2} • Author's profile</b>\n<b>{p3} Profile {p4} • {p5} Personal {p6}</b>\n\n<b>{p7} {p8} </b>\n\n<b>{p9} {p10} </b>\n\n<b>{p11} Rating: {p12} {p13} • {p14} {p15} </b>\n<b>{p16} Circles from the author: {p17}</b>\n<b>{p18} Profile purchased: {p19} times</b>\n\n<b>{p20} Purchased: {p21}</b>\n{p22}",
         "k_b_p0_kommentarii": "<b>{p0} Comments to the circle</b>",
         "k_b_p0_p1_3": "<b>{p0} {p1} </b>\n\n<b>{p2} {p3} </b>\n\n<b>{p4} Rating: {p5} {p6} • {p7} {p8} </b>\n<b>{p9} Circles from the author: {p10}</b>\n\n<b>{p11} Profile: {p12} {p13} </b>\n<b>{p14} Personal: {p15}</b>\n\n<b>{p16} Bought: {p17} times</b>\n\n<b><i>{p18} Purchasing a profile opens all circles for this author</i></b>",
-        "k_b_p0_admin": "<b>{p0} Admin panel</b>\n\nSelect section:",
+        "k_b_p0_admin": "<h1>{p0} Admin panel</h1><br><blockquote>{p0} Select section</blockquote>",
         "k_b_p0_profil": "<b>{p0} User profile</b>\n\n {p1} <b>Name:</b> {p2} ({p3})\n {p4} <b>ID:</b> <code>{p5}</code>\n {p6} <b>Language:</b> {p7}\n {p8} <b>Premium:</b> {p9}\n\n {p10} <b>Balance:</b>\n├ {p11} <b>Coins:</b> {p12:,} {p13} ({p14:,}₽)\n\n {p15} <b>Mugs viewed:</b> {p16:,}\n {p17} <b>Profiles viewed:</b> {p18:,}\n {p19} <b>Mugs uploaded:</b> {p20:,} (under moderation: {p21:,})\n {p22} <b>Like:</b> {p23:,} | {p24} <b>Dislikes:</b> {p25:,}\n {p26} <b>Profile viewed:</b> {p27:,}\n {p28} <b>Profiles purchased:</b> {p29:,} | {p30} <b>Personal purchase:</b> {p31:,}\n {p32} <b>Earned:</b> {p33:,} {p34} ({p35:,}₽)\n\n {p36} <b>Referrals:</b>\n├ {p37} <b>Invited:</b> {p38:,}\n├ {p39} <b>Completed:</b> {p40:,}\n└ {p41} <b>Earned:</b> {p42:,} {p43} ({p44:,}₽)\n\n {p45} <b>Finance:</b>\n├ {p46} <b>Replenishment of balance:</b> {p47:,}₽\n├ {p48} <b>Premium purchased:</b> {p49:,}₽\n└ {p50} <b>Ref. earnings:</b> {p51:,} ₽\n {p52}\n\n {p53} <b>Operation history:</b>\n {p54}",
         "k_b_p0_tranzakcii": "<b>{p0} User transactions {p1} {p2} (ID: {p3})</b>",
         "k_b_p0_polzovateli": "<b>{p0} Users</b> {p1}\n\n {p2}\n\n {p3}\n\n {p4}\n\n {p5}",
@@ -6011,7 +6023,7 @@ async def notify_author_purchase(author_id: int, price: int, what: str):
     """Notify author about a purchase with a dismiss button"""
     lang = (await get_user_prefs(author_id))['language']
     kb_a = InlineKeyboardBuilder()
-    kb_a.row(InlineKeyboardButton(text=TEXTS[lang]["k_zakryt_2"], callback_data="close_message", icon_custom_emoji_id="5260342697075416641"))
+    kb_a.row(InlineKeyboardButton(text=TEXTS[lang]["k_zakryt_2"], callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
     try:
         await bot.send_message(
             author_id,
@@ -8503,7 +8515,7 @@ async def approve_profile_edit(callback_query: CallbackQuery):
         lang = prefs['language']
 
         kb = InlineKeyboardBuilder()
-        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5774077015388852135"))
+        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
         await bot.send_message(
             user_id,
@@ -8560,7 +8572,7 @@ async def reject_profile_edit(callback_query: CallbackQuery):
         lang = prefs['language']
 
         kb = InlineKeyboardBuilder()
-        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5774077015388852135"))
+        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
         await bot.send_message(user_id, TEXTS[lang]["profile_edit_rejected"], reply_markup=kb.as_markup(), parse_mode='HTML')
     except:
@@ -10044,7 +10056,7 @@ async def approve_author_application(callback_query: CallbackQuery):
             user_id,
             TEXTS[lang]["application_approved"],
             reply_markup=InlineKeyboardBuilder().row(
-                InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5774077015388852135")
+                InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231")
             ).as_markup(),
             parse_mode='HTML'
         )
@@ -10093,7 +10105,7 @@ async def reject_author_application(callback_query: CallbackQuery):
 
         kb = InlineKeyboardBuilder()
         kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["btn_agree"]), callback_data="start_author_setup"))
-        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["btn_close"]), callback_data="close_message", icon_custom_emoji_id="5774077015388852135"))
+        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["btn_close"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
         await bot.send_message(user_id, TEXTS[lang]["application_rejected"], reply_markup=kb.as_markup(), parse_mode='HTML')
     except:
@@ -10952,7 +10964,7 @@ async def view_author_from_circle_callback(callback_query: CallbackQuery):
     kb.row(InlineKeyboardButton(text=TEXTS[lang]["k_napisat_v_ls"].format(p0=dm_price_show) if dm_price else TEXTS[lang]["k_napisat_v_ls_2"],
                                 callback_data=f"card_write_author_{author_id}", style="success", icon_custom_emoji_id="5927118708873892465"))
 
-    kb.row(InlineKeyboardButton(text=TEXTS[lang]["k_zakryt_2"], callback_data="close_message", icon_custom_emoji_id="5260342697075416641"))
+    kb.row(InlineKeyboardButton(text=TEXTS[lang]["k_zakryt_2"], callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
     gender_line = f"{gender_emoji} {gender_text}"
     desc_line = f"{EMOJI['girl_emoji']} {desc}"
@@ -12106,25 +12118,25 @@ async def stats_command(message: Message):
 
     kb = InlineKeyboardBuilder()
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_statistika"]), callback_data="admin_overview", icon_custom_emoji_id="5778145208411624388"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_polzovateli"]), callback_data="admin_users", icon_custom_emoji_id="5258011929993026890")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_statistika"]), callback_data="admin_overview", icon_custom_emoji_id="5258330865674494479"),
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_polzovateli"]), callback_data="admin_users", icon_custom_emoji_id="5348085180965888383")
     )
     kb.row(
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_kontent"]), callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_referalka"]), callback_data="admin_refs", icon_custom_emoji_id="6032609071373226027")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_referalka"]), callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685")
     )
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zadaniya"]), callback_data="admin_tasks", icon_custom_emoji_id="6007983438294949171"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_sponsory"]), callback_data="admin_sponsors", icon_custom_emoji_id="5409181322679706928")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zadaniya"]), callback_data="admin_tasks", icon_custom_emoji_id="5346207434148980520"),
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_sponsory"]), callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344")
     )
     kb.row(
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_finansy_2"]), callback_data="admin_finance", icon_custom_emoji_id="5260221883940347555"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_topy"]), callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_topy"]), callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_moderaciya_2"]), callback_data="admin_moderation", icon_custom_emoji_id="5258503720928288433")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_moderaciya_2"]), callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148")
     )
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5774077015388852135"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
     text = (
         TEXTS[lang]["k_b_p0_admin"].format(p0=EMOJI['stats'])
@@ -12246,9 +12258,9 @@ async def check_user_command(message: Message):
     )
 
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data=f"admin_check_{target_id}", icon_custom_emoji_id="5774022692642492953"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data=f"admin_check_{target_id}", icon_custom_emoji_id="5348235921433080508"))
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_tranzakcii"]), callback_data=f"admin_tx_{target_id}", icon_custom_emoji_id="5890925363067886150"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5774077015388852135"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
     await message.answer(text, reply_markup=kb.as_markup(), parse_mode='HTML', disable_web_page_preview=True)
 
@@ -12315,7 +12327,7 @@ async def transactions_command(message: Message):
         text += f"{prefix} {type_emoji} <b>{tx_type}</b>: {amount:,} {EMOJI['coin']}{rub_text}{bonus_text}{discount_text}{desc_text} [<code>{created_at}</code>]\n"
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5774077015388852135"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
     
     await message.answer(text, reply_markup=kb.as_markup(), parse_mode='HTML', disable_web_page_preview=True)
 
@@ -12431,7 +12443,7 @@ async def show_transaction_history(message_or_callback, user_id: int, page: int 
         kb.row(*nav_row)
     
     kb.row(InlineKeyboardButton(text=TEXTS[lang]["k_hist_reset"], callback_data=f"history_reset_{user_id}", icon_custom_emoji_id="5774022692642492953"))
-    kb.row(InlineKeyboardButton(text=TEXTS[lang]["k_zakryt_2"], callback_data="close_message", icon_custom_emoji_id="5774077015388852135"))
+    kb.row(InlineKeyboardButton(text=TEXTS[lang]["k_zakryt_2"], callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
     
     if hasattr(message_or_callback, 'message'):
         # It's a Message
@@ -12573,7 +12585,7 @@ async def history_reset_callback(callback_query: CallbackQuery):
         text += f"{prefix} {type_emoji} <b>{tx_type}</b>: {amount:,} {EMOJI['coin']}{rub_text}{bonus_text}{discount_text}{desc_text} [<code>{created_at}</code>]\n"
 
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=TEXTS[lang]["k_zakryt_2"], callback_data="close_message", icon_custom_emoji_id="5774077015388852135"))
+    kb.row(InlineKeyboardButton(text=TEXTS[lang]["k_zakryt_2"], callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
     await message.answer(text, reply_markup=kb.as_markup(), parse_mode='HTML', disable_web_page_preview=True)
 
@@ -12683,8 +12695,8 @@ async def admin_users_callback(callback_query: CallbackQuery):
     )
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_users", icon_custom_emoji_id="5258011929993026890"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_users", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -12748,8 +12760,8 @@ async def admin_stat_tx_callback(callback_query: CallbackQuery):
     text = TEXTS[lang]["k_b_p0_statistika"].format(p0=EMOJI['money'], p1=sec_tx)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_stat_tx", icon_custom_emoji_id="5778145208411624388"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_stat_tx", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -12765,25 +12777,25 @@ async def admin_stats_menu_callback(callback_query: CallbackQuery):
     
     kb = InlineKeyboardBuilder()
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_statistika"]), callback_data="admin_overview", icon_custom_emoji_id="5778145208411624388"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_polzovateli"]), callback_data="admin_users", icon_custom_emoji_id="5258011929993026890")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_statistika"]), callback_data="admin_overview", icon_custom_emoji_id="5258330865674494479"),
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_polzovateli"]), callback_data="admin_users", icon_custom_emoji_id="5348085180965888383")
     )
     kb.row(
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_kontent"]), callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_referalka"]), callback_data="admin_refs", icon_custom_emoji_id="6032609071373226027")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_referalka"]), callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685")
     )
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zadaniya"]), callback_data="admin_tasks", icon_custom_emoji_id="6007983438294949171"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_sponsory"]), callback_data="admin_sponsors", icon_custom_emoji_id="5409181322679706928")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zadaniya"]), callback_data="admin_tasks", icon_custom_emoji_id="5346207434148980520"),
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_sponsory"]), callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344")
     )
     kb.row(
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_finansy_2"]), callback_data="admin_finance", icon_custom_emoji_id="5260221883940347555"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_topy"]), callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_topy"]), callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_moderaciya_2"]), callback_data="admin_moderation", icon_custom_emoji_id="5258503720928288433")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_moderaciya_2"]), callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148")
     )
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5774077015388852135"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
     text = (
         TEXTS[lang]["k_b_p0_admin"].format(p0=EMOJI['stats'])
@@ -13082,8 +13094,8 @@ async def admin_overview_callback(callback_query: CallbackQuery):
     )
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_overview", icon_custom_emoji_id="5778145208411624388"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_overview", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -13267,8 +13279,8 @@ async def admin_content_callback(callback_query: CallbackQuery):
     )
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_content", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -13380,8 +13392,8 @@ async def admin_finance_callback(callback_query: CallbackQuery):
     )
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_finance", icon_custom_emoji_id="5260221883940347555"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_finance", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -13484,8 +13496,8 @@ async def admin_refs_callback(callback_query: CallbackQuery):
     )
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_refs", icon_custom_emoji_id="6032609071373226027"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_refs", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -13511,7 +13523,7 @@ async def admin_moderation_callback(callback_query: CallbackQuery):
     kb.row(
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_tranzakcii_yuzera"]), callback_data="admin_user_tx", icon_custom_emoji_id="5258011929993026890")
     )
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5258236805890710909"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     text = (
         TEXTS[lang]["k_b_moderaciya_b"]
@@ -13846,7 +13858,7 @@ async def admin_sponsors_callback(callback_query: CallbackQuery):
 
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data=callback_query.data))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
 
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
 
@@ -13896,7 +13908,7 @@ async def admin_own_sponsors_manage_callback(callback_query: CallbackQuery):
     kb.row(
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_perezagruzit"]), callback_data="admin_own_sponsors_reload", icon_custom_emoji_id="5409181322679706928")
     )
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_sponsors_own", icon_custom_emoji_id="5409181322679706928"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_sponsors_own", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -14031,7 +14043,7 @@ async def admin_own_sponsor_add_skip_chat(callback_query: CallbackQuery, state: 
     await callback_query.answer(TEXTS['ru']["sponsor_added"])
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_own_sponsors_manage", icon_custom_emoji_id="5409181322679706928"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_own_sponsors_manage", icon_custom_emoji_id="5346005218498749366"))
     
     await bot.edit_message_text(
         TEXTS['ru']["sponsor_added"],
@@ -14065,7 +14077,7 @@ async def process_own_sponsor_add_chat_id(message: Message, state: FSMContext):
     await own_core.add_sponsor("channel", data['title'], data['url'], chat_id, 1, ADMIN_ID)
 
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_own_sponsors_manage", icon_custom_emoji_id="5409181322679706928"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_own_sponsors_manage", icon_custom_emoji_id="5346005218498749366"))
     
     await bot.edit_message_text(
         TEXTS['ru']["sponsor_added"],
@@ -14121,7 +14133,7 @@ async def admin_own_sponsor_edit_callback(callback_query: CallbackQuery, state: 
     for bot_name in ("hearts", "miner", "krug"):
         mark = "❌" if bot_name in disabled_bots else "✅"
         kb.row(InlineKeyboardButton(text=f"{mark} {bot_name}", callback_data=f"admin_own_sponsor_bot_{sid}_{bot_name}"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_own_sponsors_manage", icon_custom_emoji_id="5409181322679706928"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_own_sponsors_manage", icon_custom_emoji_id="5346005218498749366"))
 
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -14417,8 +14429,8 @@ async def admin_tasks_stats_callback(callback_query: CallbackQuery):
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_statistika_2"]), callback_data="admin_tasks_stats", icon_custom_emoji_id="5778145208411624388"),
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_konfig"]), callback_data="admin_tasks_config", icon_custom_emoji_id="6007983438294949171")
     )
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tasks_stats", icon_custom_emoji_id="5778145208411624388"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tasks_stats", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -14484,7 +14496,7 @@ async def admin_tasks_config_callback(callback_query: CallbackQuery):
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_donatnye_2"]), callback_data="admin_tasks_cat_donation", icon_custom_emoji_id="6007983438294949171")
     )
     
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -14550,7 +14562,7 @@ async def admin_tasks_category_callback(callback_query: CallbackQuery):
             )
         )
     
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tasks_config", icon_custom_emoji_id="6007983438294949171"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tasks_config", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -14583,7 +14595,7 @@ async def admin_tops_callback(callback_query: CallbackQuery):
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_referalka"]), callback_data="admin_tops_refs", icon_custom_emoji_id="6032609071373226027"),
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zarabotok"]), callback_data="admin_tops_earnings", icon_custom_emoji_id="5280769763398671636")
     )
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     text = (
         TEXTS[lang]["k_b_p0_topy"].format(p0=EMOJI['fire1'])
@@ -14665,8 +14677,8 @@ async def admin_tops_balance_callback(callback_query: CallbackQuery):
     text = TEXTS[lang]["k_b_p0_top"].format(p0=EMOJI['fire1'], p1=sec_coins, p2=sec_views, p3=sec_author)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_balance", icon_custom_emoji_id="5280769763398671636"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_balance", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -14726,8 +14738,8 @@ async def admin_tops_views_callback(callback_query: CallbackQuery):
     text = TEXTS[lang]["k_b_p0_top_2"].format(p0=EMOJI['fire1'], p1=sec_circles, p2=sec_authors)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_views", icon_custom_emoji_id="5280769763398671636"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_views", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -14838,8 +14850,8 @@ async def admin_tops_buyers_callback(callback_query: CallbackQuery):
     text = TEXTS[lang]["k_b_p0_top_3"].format(p0=EMOJI['fire1'], p1=sec_deposits, p2=sec_profile, p3=sec_dm)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_buyers", icon_custom_emoji_id="5280769763398671636"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_buyers", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -14900,8 +14912,8 @@ async def admin_tops_refs_callback(callback_query: CallbackQuery):
     text = TEXTS[lang]["k_b_p0_top_4"].format(p0=EMOJI['fire1'], p1=sec_refs, p2=sec_invited)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_refs", icon_custom_emoji_id="6032609071373226027"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_refs", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -14992,8 +15004,8 @@ async def admin_tops_tasks_callback(callback_query: CallbackQuery):
     text = TEXTS[lang]["k_b_p0_top_5"].format(p0=EMOJI['fire1'], p1=sec_tasks, p2=sec_users, p3=sec_cats)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_tasks", icon_custom_emoji_id="5280769763398671636"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_tasks", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -15198,8 +15210,8 @@ async def admin_tops_authors_callback(callback_query: CallbackQuery):
     text = TEXTS[lang]["k_b_p0_top_6"].format(p0=EMOJI['fire1'], p1=sec_circles, p2=sec_views, p3=sec_earn, p4=sec_likes, p5=sec_dislikes, p6=sec_arpu)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_authors", icon_custom_emoji_id="5280769763398671636"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_authors", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -15272,8 +15284,8 @@ async def admin_tops_sponsors_callback(callback_query: CallbackQuery):
     text = TEXTS[lang]["k_b_p0_top_7"].format(p0=EMOJI['fire1'], p1=sec_combined, p2=sec_svc)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_sponsors", icon_custom_emoji_id="5409181322679706928"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_sponsors", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -15461,8 +15473,8 @@ async def admin_tops_earnings_callback(callback_query: CallbackQuery):
     text = TEXTS[lang]["k_b_p0_top_8"].format(p0=EMOJI['fire1'], p1=sec_combined, p2=sec_sponsors, p3=sec_tasks, p4=sec_refs)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_earnings", icon_custom_emoji_id="5280769763398671636"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_tops_earnings", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tops", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -15482,7 +15494,7 @@ async def admin_checks_callback(callback_query: CallbackQuery, state: FSMContext
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_sozdat_chek"]), callback_data="admin_checks_create", icon_custom_emoji_id="6032644646587338669"),
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_upravlenie_chekami"]), callback_data="admin_checks_manage", icon_custom_emoji_id="5341715473882955310")
     )
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5258236805890710909"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(
         callback_query.message,
@@ -15510,7 +15522,7 @@ async def admin_checks_create_callback(callback_query: CallbackQuery, state: FSM
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_monetki_2"]), callback_data="check_type_coins", icon_custom_emoji_id="5199552030615558774"),
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_prosmotry_3"]), callback_data="check_type_views", icon_custom_emoji_id="5258508428212445001")
     )
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_checks", icon_custom_emoji_id="5258236805890710909"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_checks", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(
         callback_query.message,
@@ -15634,10 +15646,10 @@ async def admin_checks_list_show(callback_query: CallbackQuery, page: int = 0):
         )
     
     if page > 0:
-        kb.add(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data=f"admin_checks_list_{page - 1}", icon_custom_emoji_id="5258236805890710909"))
+        kb.add(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data=f"admin_checks_list_{page - 1}", icon_custom_emoji_id="5346005218498749366"))
     if page < total_pages - 1:
         kb.add(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_vperyod"]), callback_data=f"admin_checks_list_{page + 1}", icon_custom_emoji_id="5193191330079062069"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data=f"admin_checks_list_{page}", icon_custom_emoji_id="5774022692642492953"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data=f"admin_checks_list_{page}", icon_custom_emoji_id="5348235921433080508"))
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_v_menyu"]), callback_data="admin_checks", icon_custom_emoji_id="5280769763398671636"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML', disable_web_page_preview=True)
@@ -15769,7 +15781,7 @@ async def admin_check_stats_callback(callback_query: CallbackQuery):
     text = TEXTS[lang]["k_b_p0_statistika_3"].format(p0=EMOJI['gift'], p1=sec_info, p2=sec_act)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_checks_manage", icon_custom_emoji_id="5258236805890710909"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_checks_manage", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML', disable_web_page_preview=True)
     await callback_query.answer()
@@ -15787,7 +15799,7 @@ async def admin_broadcast_callback(callback_query: CallbackQuery, state: FSMCont
     await state.update_data(admin_msg_id=callback_query.message.message_id)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await callback_query.message.edit_text(
         TEXTS[lang]["k_b_rassylka_b"],
@@ -15858,7 +15870,7 @@ async def process_broadcast(message: Message, state: FSMContext):
     )
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     try:
         await bot.edit_message_text(chat_id=ADMIN_ID, message_id=admin_msg_id, text=result_text, reply_markup=kb.as_markup(), parse_mode='HTML')
@@ -15885,7 +15897,7 @@ async def admin_ban_callback(callback_query: CallbackQuery, state: FSMContext):
     await state.update_data(admin_msg_id=callback_query.message.message_id)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await callback_query.message.edit_text(
         TEXTS[lang]["k_b_ban_razban"],
@@ -15914,7 +15926,7 @@ async def process_ban_user(message: Message, state: FSMContext):
     args = message.text.strip().split()
     if not args:
         kb = InlineKeyboardBuilder()
-        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
         await bot.send_message(ADMIN_ID, TEXTS['ru']["need_user_id"], reply_markup=kb.as_markup(), parse_mode='HTML')
         return
     
@@ -15923,7 +15935,7 @@ async def process_ban_user(message: Message, state: FSMContext):
         action = args[1].lower() if len(args) > 1 else "ban"
     except ValueError:
         kb = InlineKeyboardBuilder()
-        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
         await bot.send_message(ADMIN_ID, TEXTS['ru']["invalid_id_format"], reply_markup=kb.as_markup(), parse_mode='HTML')
         return
     
@@ -15933,7 +15945,7 @@ async def process_ban_user(message: Message, state: FSMContext):
         
         if not user:
             kb = InlineKeyboardBuilder()
-            kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+            kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
             await bot.send_message(ADMIN_ID, TEXTS['ru']["user_not_found_admin"], reply_markup=kb.as_markup(), parse_mode='HTML')
             return
         
@@ -15945,7 +15957,7 @@ async def process_ban_user(message: Message, state: FSMContext):
     result_text = TEXTS['ru']["user_action_done"].format(target_id=target_id, action_text=action_text)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     try:
         await bot.edit_message_text(chat_id=ADMIN_ID, message_id=admin_msg_id, text=result_text, reply_markup=kb.as_markup(), parse_mode='HTML')
@@ -16006,10 +16018,10 @@ async def admin_balances_show(callback_query: CallbackQuery, page: int = 0):
     
     kb = InlineKeyboardBuilder()
     if page > 0:
-        kb.add(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data=f"admin_balances_{page - 1}", icon_custom_emoji_id="5258236805890710909"))
+        kb.add(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data=f"admin_balances_{page - 1}", icon_custom_emoji_id="5346005218498749366"))
     if page < total_pages - 1:
         kb.add(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_vperyod"]), callback_data=f"admin_balances_{page + 1}", icon_custom_emoji_id="5193191330079062069"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data=f"admin_balances_{page}", icon_custom_emoji_id="5774022692642492953"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data=f"admin_balances_{page}", icon_custom_emoji_id="5348235921433080508"))
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_v_menyu"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5258236805890710909"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
@@ -16046,7 +16058,7 @@ async def admin_check_user_callback(callback_query: CallbackQuery, state: FSMCon
     await state.update_data(admin_msg_id=callback_query.message.message_id)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await callback_query.message.edit_text(
         TEXTS[lang]["k_b_proverit_yuzera"],
@@ -16094,7 +16106,7 @@ async def process_check_user(message: Message, state: FSMContext):
     
     if not user:
         kb = InlineKeyboardBuilder()
-        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
         await bot.edit_message_text(chat_id=ADMIN_ID, message_id=admin_msg_id, text=TEXTS['ru']["user_not_found_admin"], reply_markup=kb.as_markup(), parse_mode='HTML')
         return
     
@@ -16252,7 +16264,7 @@ async def process_check_user(message: Message, state: FSMContext):
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data=f"admin_check_{target_id}"))
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_tranzakcii"]), callback_data=f"admin_tx_{target_id}"))
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     # Edit the admin message in place
     try:
@@ -16281,7 +16293,7 @@ async def admin_user_tx_callback(callback_query: CallbackQuery, state: FSMContex
     await state.update_data(admin_msg_id=callback_query.message.message_id)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await callback_query.message.edit_text(
         TEXTS[lang]["k_b_tranzakcii_yuzera"],
@@ -16311,7 +16323,7 @@ async def process_user_transactions(message: Message, state: FSMContext):
         target_id = int(message.text.strip())
     except ValueError:
         kb = InlineKeyboardBuilder()
-        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
         await bot.edit_message_text(chat_id=ADMIN_ID, message_id=admin_msg_id, text=TEXTS['ru']["invalid_id"], reply_markup=kb.as_markup(), parse_mode='HTML')
         return
     
@@ -16328,7 +16340,7 @@ async def process_user_transactions(message: Message, state: FSMContext):
     
     if not txs:
         kb = InlineKeyboardBuilder()
-        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5778145208411624388"))
+        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
         await bot.edit_message_text(chat_id=ADMIN_ID, message_id=admin_msg_id, text=TEXTS['ru']["no_transactions"], reply_markup=kb.as_markup(), parse_mode='HTML')
         return
     
@@ -16425,7 +16437,7 @@ async def admin_task_edit_callback(callback_query: CallbackQuery, state: FSMCont
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazvanie"]), callback_data=f"admin_task_field_{task_id}_display_name", icon_custom_emoji_id="5774077015388852135"),
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_opisanie_2"]), callback_data=f"admin_task_field_{task_id}_description", icon_custom_emoji_id="5774077015388852135")
     )
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tasks_config", icon_custom_emoji_id="5258236805890710909"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_tasks_config", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -16532,7 +16544,7 @@ async def process_task_edit_value(message: Message, state: FSMContext):
                 raise ValueError("Invalid category")
     except ValueError:
         kb = InlineKeyboardBuilder()
-        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data=f"admin_task_edit_{task_id}", icon_custom_emoji_id="5258236805890710909"))
+        kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data=f"admin_task_edit_{task_id}", icon_custom_emoji_id="5346005218498749366"))
         await bot.send_message(
             ADMIN_ID,
             TEXTS['ru']["invalid_field_value"].format(field=field),
@@ -17106,7 +17118,7 @@ async def create_check_command(message: Message, state: FSMContext):
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_monetki"]), callback_data="check_type_coins", icon_custom_emoji_id="5199552030615558774"),
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_prosmotry"]), callback_data="check_type_views", icon_custom_emoji_id="5258508428212445001")
     )
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_otmena"]), callback_data="close_message", icon_custom_emoji_id="5774077015388852135"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_otmena"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
     
     await message.answer(
         f"<b>{TEXTS[lang]['check_create_title']}</b>\n\n"
@@ -17130,7 +17142,7 @@ async def process_check_type(callback_query: CallbackQuery, state: FSMContext):
     await state.set_state(CheckStates.waiting_for_amount)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_otmena"]), callback_data="close_message", icon_custom_emoji_id="5774077015388852135"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_otmena"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
     
     unit = TEXTS[lang]["k_monetkah"] if check_type == "coins" else TEXTS[lang]["k_prosmotrah"]
     await callback_query.message.edit_text(
@@ -17174,7 +17186,7 @@ async def process_check_amount(message: Message, state: FSMContext):
     await state.set_state(CheckStates.waiting_for_max_uses)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_otmena"]), callback_data="close_message", icon_custom_emoji_id="5774077015388852135"))
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_otmena"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
     
     await message.delete()
     data = await state.get_data()
@@ -17251,7 +17263,7 @@ async def process_check_max_uses(message: Message, state: FSMContext):
         try:
             kb = InlineKeyboardBuilder()
             kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_cheki"]), callback_data="admin_checks", icon_custom_emoji_id="6032644646587338669"))
-            kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5258236805890710909"))
+            kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
             
             type_text = TEXTS[lang]["k_monetki"] if check_type == "coins" else TEXTS[lang]["k_prosmotry"]
             await message.bot.edit_message_text(

@@ -931,3 +931,4 @@
 - admin content: repeat purchases row now shows earned coins/rub; new Premium section (per-tier purchases, coins spent, unique buyers)
 - admin premium stats: unique buyers on top, total second, per-tier rows show purchases/coins/days
 - overview finance: removed "Payments to authors" row; profit no longer subtracts author earnings (only real withdrawals count)
+- Admin panel unified with tasks style: _adm_d now renders deltas (+N/-N italic, was always empty), section titles resolve to tg-emoji, admin menu + Обновить/Назад buttons use the same custom emoji ids as tasks admin, main screens use <h1>+<blockquote> headers.

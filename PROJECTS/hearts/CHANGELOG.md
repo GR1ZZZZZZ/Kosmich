@@ -218,3 +218,4 @@
 - user_subscriptions gained ext_id column (auto-migration ALTER); mark_issued now upserts per-user ext_id; traffy _assignment_ids_for_urls/verify_subscription resolve assignment_id per user (fallback to sponsors.ext_id).
 - Backfilled ext_id for existing krug cached sponsor pools (piarflow_sponsors_json/ad_sponsors_json).
 - penalty keyboard: only unsubscribed sponsors, no fresh get_sponsors_for_user fetch (matches krug fix; stops burning sponsor issuance/API calls on every rebuild)
+- Admin panel unified with tasks style: _adm_d now renders deltas (+N/-N italic, was always empty), section titles resolve to tg-emoji, admin menu + Обновить/Назад buttons use the same custom emoji ids as tasks admin, main screens use <h1>+<blockquote> headers.

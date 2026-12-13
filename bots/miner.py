@@ -140,6 +140,17 @@ bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)
 
 
 def _adm_d(delta) -> str:
+    if delta in (None, "", 0, "0"):
+        return ""
+    s = str(delta).strip().strip("()").replace(" ", "")
+    try:
+        v = int(float(s))
+    except (TypeError, ValueError):
+        return ""
+    if v > 0:
+        return f" <i>+{v}</i>"
+    if v < 0:
+        return f" <i>{v}</i>"
     return ""
 
 
@@ -7945,7 +7956,7 @@ _ADMIN_TITLE_EMOJI = {
     "🏆": "trophy", "💳": "deposit", "💸": "withdraw",
     "🔗": "referals", "⛏": "miner", "🔥": "fire",
     "⭐": "stars", "💎": "bonus", "⚙️": "info",
-    "⚙": "info", "💼": "wallet", "📝": "tasks",
+    "⚙": "info", "💼": "balance", "📝": "tasks",
     "🧩": "dengi", "🎵": "game", "⚡": "speed",
     "🚀": "speed", "👑": "miner", "☠️": "krest",
 }
@@ -8936,28 +8947,28 @@ async def admin_command(message: Message):
     kb = InlineKeyboardBuilder()
     kb.row(
         InlineKeyboardButton(text="Статистика", callback_data="admin_overview", icon_custom_emoji_id="5258330865674494479"),
-        InlineKeyboardButton(text="Пользователи", callback_data="admin_users", icon_custom_emoji_id="5258011929993026890")
+        InlineKeyboardButton(text="Пользователи", callback_data="admin_users", icon_custom_emoji_id="5348085180965888383")
     )
     kb.row(
         InlineKeyboardButton(text="Контент", callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"),
-        InlineKeyboardButton(text="Рефералка", callback_data="admin_refs", icon_custom_emoji_id="5258513401784573443")
+        InlineKeyboardButton(text="Рефералка", callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685")
     )
     kb.row(
         InlineKeyboardButton(text="Бонус", callback_data="admin_bonus", icon_custom_emoji_id="5278467510604160626"),
-        InlineKeyboardButton(text="Спонсоры", callback_data="admin_sponsors", icon_custom_emoji_id="5260730055880876557")
+        InlineKeyboardButton(text="Спонсоры", callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344")
     )
     kb.row(
         InlineKeyboardButton(text="Финансы", callback_data="admin_finance", icon_custom_emoji_id="5260221883940347555"),
-        InlineKeyboardButton(text="Топы", callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636")
+        InlineKeyboardButton(text="Топы", callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
-        InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5258503720928288433")
+        InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148")
     )
     kb.row(InlineKeyboardButton(text="Закрыть", callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
     text = (
-        f"<b>{EMOJI['stats']} Админ-панель</b>\n\n"
-        f"Выберите раздел:"
+        f'<h1>{EMOJI["stats"]} Админ-панель</h1><br>'
+        f'<blockquote>{EMOJI["info"]} Выберите раздел</blockquote>'
     )
     # Send new message and save its ID for future edits
     sent_msg = await message.answer(text, reply_markup=kb.as_markup(), parse_mode='HTML')
@@ -9034,28 +9045,28 @@ async def admin_stats_menu_callback(callback_query: CallbackQuery):
     kb = InlineKeyboardBuilder()
     kb.row(
         InlineKeyboardButton(text="Статистика", callback_data="admin_overview", icon_custom_emoji_id="5258330865674494479"),
-        InlineKeyboardButton(text="Пользователи", callback_data="admin_users", icon_custom_emoji_id="5258011929993026890")
+        InlineKeyboardButton(text="Пользователи", callback_data="admin_users", icon_custom_emoji_id="5348085180965888383")
     )
     kb.row(
         InlineKeyboardButton(text="Контент", callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"),
-        InlineKeyboardButton(text="Рефералка", callback_data="admin_refs", icon_custom_emoji_id="5258513401784573443")
+        InlineKeyboardButton(text="Рефералка", callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685")
     )
     kb.row(
         InlineKeyboardButton(text="Бонус", callback_data="admin_bonus", icon_custom_emoji_id="5278467510604160626"),
-        InlineKeyboardButton(text="Спонсоры", callback_data="admin_sponsors", icon_custom_emoji_id="5260730055880876557")
+        InlineKeyboardButton(text="Спонсоры", callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344")
     )
     kb.row(
         InlineKeyboardButton(text="Финансы", callback_data="admin_finance", icon_custom_emoji_id="5260221883940347555"),
-        InlineKeyboardButton(text="Топы", callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636")
+        InlineKeyboardButton(text="Топы", callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
-        InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5258503720928288433")
+        InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148")
     )
     kb.row(InlineKeyboardButton(text="Закрыть", callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
     text = (
-        f"<b>{EMOJI['stats']} Админ-панель</b>\n\n"
-        f"Выберите раздел:"
+        f'<h1>{EMOJI["stats"]} Админ-панель</h1><br>'
+        f'<blockquote>{EMOJI["info"]} Выберите раздел</blockquote>'
     )
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -9321,7 +9332,8 @@ async def admin_overview_callback(callback_query: CallbackQuery):
     ])
     
     text = (
-        f"<b>{EMOJI['stats']} СТАТИСТИКА ПРОЕКТА</b>  Реф: {ref_health}\n\n"
+        f'<h1>{EMOJI["stats"]} Статистика проекта</h1><br>'
+        f'<blockquote>{EMOJI["info"]} Реф: {ref_health}</blockquote><br>\n'
         f"{sec_users}\n\n"
         f"{sec_finance}\n\n"
         f"{sec_miner}\n\n"
@@ -9333,8 +9345,8 @@ async def admin_overview_callback(callback_query: CallbackQuery):
     )
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_overview", icon_custom_emoji_id="5258330865674494479"))
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5258330865674494479"))
+    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_overview", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -9419,7 +9431,7 @@ async def admin_users_callback(callback_query: CallbackQuery):
     text = f"<b>{EMOJI['user']} Пользователи</b>\n\n{sec_users}\n\n{sec_finance}\n\n{sec_miner}\n\n{sec_profile}"
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5258330865674494479"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -9434,7 +9446,7 @@ async def admin_check_user_callback(callback_query: CallbackQuery, state: FSMCon
     await state.set_state(AdminStates.check_user)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_users", icon_custom_emoji_id="5258011929993026890"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_users", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message,
         f"<b>{EMOJI['user']} Проверка пользователя</b>\n\n"
@@ -9571,8 +9583,8 @@ async def admin_content_callback(callback_query: CallbackQuery):
     )
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"))
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5258330865674494479"))
+    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_content", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -9645,8 +9657,8 @@ async def admin_refs_callback(callback_query: CallbackQuery):
     )
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_refs", icon_custom_emoji_id="5258513401784573443"))
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5258330865674494479"))
+    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_refs", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -9722,8 +9734,8 @@ async def admin_finance_callback(callback_query: CallbackQuery):
     )
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_finance", icon_custom_emoji_id="5260221883940347555"))
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5258330865674494479"))
+    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_finance", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -9746,7 +9758,7 @@ async def admin_tops_callback(callback_query: CallbackQuery):
         InlineKeyboardButton(text="Заработок", callback_data="admin_tops_earnings", icon_custom_emoji_id="5280769763398671636"),
         InlineKeyboardButton(text="X2", callback_data="admin_tops_x2", icon_custom_emoji_id="5280769763398671636")
     )
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5258330865674494479"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     text = f"<b>{EMOJI['kubok']} Топы</b>\n\nВыберите категорию:"
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
@@ -9783,8 +9795,8 @@ async def admin_tops_miner_callback(callback_query: CallbackQuery):
     text = f"<b>{EMOJI['kubok']} Топ-30: Майнер</b>\n\n{sec_miner}"
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_tops_miner", icon_custom_emoji_id="5280769763398671636"))
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636"))
+    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_tops_miner", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_tops", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
 
@@ -9821,8 +9833,8 @@ async def admin_tops_refs_callback(callback_query: CallbackQuery):
     text = f"<b>{EMOJI['kubok']} Топ-30: Рефы</b>\n\n{sec_refs}"
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_tops_refs", icon_custom_emoji_id="5258513401784573443"))
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636"))
+    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_tops_refs", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_tops", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
 
@@ -9870,8 +9882,8 @@ async def admin_tops_earnings_callback(callback_query: CallbackQuery):
     text = f"<b>{EMOJI['kubok']} Топ-30: Заработок</b>\n\n{sec_earnings}"
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_tops_earnings", icon_custom_emoji_id="5280769763398671636"))
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636"))
+    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_tops_earnings", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_tops", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
 
@@ -9904,8 +9916,8 @@ async def admin_tops_x2_callback(callback_query: CallbackQuery):
     text = f"<b>{EMOJI['kubok']} Топ-30: X2</b>\n\n{sec_x2}"
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_tops_x2", icon_custom_emoji_id="5280769763398671636"))
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_tops", icon_custom_emoji_id="5280769763398671636"))
+    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_tops_x2", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_tops", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
 
@@ -9980,8 +9992,8 @@ async def admin_bonus_callback(callback_query: CallbackQuery):
     )
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_bonus", icon_custom_emoji_id="5278467510604160626"))
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5258330865674494479"))
+    kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_bonus", icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -10259,8 +10271,8 @@ async def admin_sponsors_callback(callback_query: CallbackQuery):
     text = f"<b>{EMOJI['stats']} Спонсоры</b>\n\n" + "\n\n".join(secs)
 
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Обновить", callback_data=callback_query.data))
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5258330865674494479"))
+    kb.row(InlineKeyboardButton(text="Обновить", callback_data=callback_query.data, icon_custom_emoji_id="5348235921433080508"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
 
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
 
@@ -10281,7 +10293,7 @@ async def admin_moderation_callback(callback_query: CallbackQuery):
     kb.row(
         InlineKeyboardButton(text="Промокоды", callback_data="admin_promo", icon_custom_emoji_id="5278467510604160626")
     )
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5258330865674494479"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     
     text = f"<b>{EMOJI['krest']} Модерация</b>\n\nВыберите действие:"
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
@@ -10296,7 +10308,7 @@ async def admin_broadcast_callback(callback_query: CallbackQuery, state: FSMCont
     await state.set_state(AdminStates.broadcast)
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_moderation", icon_custom_emoji_id="5258503720928288433"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_moderation", icon_custom_emoji_id="5346005218498749366"))
     
     await edit_active_message(callback_query.message,
         f"<b>{EMOJI['tg']} Рассылка</b>\n\n"
@@ -10343,7 +10355,7 @@ async def process_broadcast(message: Message, state: FSMContext):
         await asyncio.sleep(0.05)  # rate limit
     
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_moderation", icon_custom_emoji_id="5258503720928288433"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_moderation", icon_custom_emoji_id="5346005218498749366"))
     
     await message.answer(
         f"<b>{EMOJI['tg']} Рассылка завершена</b>\n\n"
@@ -10379,9 +10391,9 @@ async def admin_promo_callback(callback_query: CallbackQuery):
     kb = InlineKeyboardBuilder()
     kb.row(
         InlineKeyboardButton(text="Создать", callback_data="admin_promo_create", icon_custom_emoji_id="5278467510604160626"),
-        InlineKeyboardButton(text="Обновить", callback_data="admin_promo", icon_custom_emoji_id="5278467510604160626")
+        InlineKeyboardButton(text="Обновить", callback_data="admin_promo", icon_custom_emoji_id="5348235921433080508")
     )
-    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_moderation", icon_custom_emoji_id="5258503720928288433"))
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_moderation", icon_custom_emoji_id="5346005218498749366"))
     
     text = f"<b>{EMOJI['podarok1']} Промокоды</b>\n\n{sec_promo}"
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
@@ -10462,7 +10474,7 @@ async def process_promo_create(message: Message, state: FSMContext):
         await state.clear()
         
         kb = InlineKeyboardBuilder()
-        kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_promo", icon_custom_emoji_id="5278467510604160626"))
+        kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_promo", icon_custom_emoji_id="5346005218498749366"))
         
         reward = f"{amount} {EMOJI['stars']}" if ptype == "stars" else f"{amount}с"
         await message.answer(
