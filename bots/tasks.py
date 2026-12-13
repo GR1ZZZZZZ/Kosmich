@@ -771,7 +771,7 @@ async def render_help_card(
 
     import math
 
-    # Вспомогательная функция: рисование звезды через ImageDraw.polygon
+    # Рисуем звезду через ImageDraw.polygon
     def draw_star(draw: ImageDraw.Draw, cx: int, cy: int, size: int, fill: tuple):
         """Рисует правильную пятиконечную звезду."""
         # Внешний радиус = size/2, внутренний = size/2 * 0.382 (золотое сечение для звезды)
@@ -785,6 +785,28 @@ async def render_help_card(
             y = cy + r * math.sin(math.radians(angle))
             points.append((x, y))
         draw.polygon(points, fill=fill)
+
+    # Денежный символ после числа: звезда или белый "$" размером со звезду.
+    # cx — центр символа, cy — оптический центр строки цифр.
+    def draw_ccy_symbol(kind: str, left_x: float, cy: float, size_px: int, fill: tuple):
+        gap = 4
+        cx = left_x + gap + size_px / 2
+        if kind == "star":
+            draw_star(draw, cx, cy, size_px, fill=fill)
+            return
+        f = _font(max(8, int(size_px * 1.45)), bold=True)
+        bb = draw.textbbox((0, 0), "$", font=f, anchor="lt")
+        h = bb[3] - bb[1]
+        if h:
+            f = _font(max(8, int(size_px * 1.45 * size_px / h)), bold=True)
+            bb = draw.textbbox((0, 0), "$", font=f, anchor="lt")
+        gx = cx - (bb[0] + bb[2]) / 2
+        gy = cy - (bb[1] + bb[3]) / 2
+        draw.text((gx, gy), "$", font=f, fill=fill, anchor="lt")
+
+    # Вертикальный центр глифа по реальному textbbox минус 2px (оптическая поправка)
+    def glyph_cy(bb_top: int, bb_bot: int) -> float:
+        return (bb_top + bb_bot) / 2 - 2
 
     # 1. Верхняя панель: аватар, имя, username
     # Аватар: X=128, Y=105, размер 178x178
@@ -871,11 +893,13 @@ async def render_help_card(
     ]
 
     # Подписи за 24ч на фоне (их позиции и текст) — используем для динамического позиционирования значений
+    # dx — сдвиг группы "число+символ", min_x — минимальный левый край (защита от наложения на подпись в фоне)
+    # Правые края подписей "За 24ч:" в нижних карточках замерены по фону: ~406 и ~1000
     label_24h = [
-        (365, 466, "Новых за 24ч:", new_24h, False),      # Новые пользователи
-        (920, 466, "За 24ч:", tasks_24h, False),          # Задания за 24ч
-        (365, 671, "За 24ч:", earned_24h_usd, True),      # Заработок за 24ч
-        (920, 671, "За 24ч:", withdrawn_24h_usd, True),   # Вывод за 24ч
+        (365, 466, "Новых за 24ч:", new_24h, False, 0, None),
+        (920, 466, "За 24ч:", tasks_24h, False, 0, None),
+        (365, 671, "За 24ч:", earned_24h_usd, True, -30, 412),
+        (920, 671, "За 24ч:", withdrawn_24h_usd, True, -30, 1010),
     ]
 
     # Рисуем основные значения
@@ -899,46 +923,44 @@ async def render_help_card(
 
         draw.text((x, y), text, font=font, fill=color, anchor="lt")
 
-        # Рисуем звезду для валютных полей (stars) - сразу после числа, gap=3-5px, поднята на 4px
-        if is_curr and ucur == "stars":
-            bbox = draw.textbbox((0, 0), text, font=font)
+        # Денежный символ сразу после числа — звезда (stars) или "$" (usdt), единая группа с числом
+        if is_curr:
+            bbox = draw.textbbox((x, y), text, font=font, anchor="lt")
             tw = bbox[2] - bbox[0]
-            star_size = font.size
-            gap = 4  # 3-5px gap
-            star_x = int(x + tw + gap + star_size / 2)
-            star_y = int(y + star_size / 2) - 4  # поднята на 4px
-            draw_star(draw, star_x, star_y, star_size, fill=color)
+            draw_ccy_symbol(
+                "star" if ucur == "stars" else "dollar",
+                x + tw, glyph_cy(bbox[1], bbox[3]), font.size, white)
 
     # Рисуем значения за 24ч — позиционируем после подписи на фоне + 12-16px
     font_24h_val = font_24h
     color_24h = purple
 
-    for label_x, label_y, label_text, val, is_curr in label_24h:
+    for label_x, label_y, label_text, val, is_curr, dx, min_x in label_24h:
         # Измеряем ширину подписи на фоне (шрифт 24h)
-        label_bbox = draw.textbbox((0, 0), label_text, font=font_24h_val)
+        label_bbox = draw.textbbox((0, 0), label_text, font=font_24h_val, anchor="lt")
         label_w = label_bbox[2] - label_bbox[0]
-        
-        # Значение начинается после подписи + 14px (среднее 12-16px)
-        value_x = label_x + label_w + 14
+
+        # Значение начинается после подписи + 14px, плюс сдвиг dx; min_x страхует от наложения на подпись
+        value_x = label_x + label_w + 14 + dx
+        if min_x is not None:
+            value_x = max(value_x, min_x)
         value_y = label_y
-        
+
         if is_curr and ucur == "stars":
             stars = _floor_stars(val / USD_PER_STAR)
             text = f"{stars:.2f}"
         else:
             text = fmt_val(val, is_curr)
-        
+
         draw.text((value_x, value_y), text, font=font_24h_val, fill=color_24h, anchor="lt")
-        
-        # Рисуем звезду через draw_star для валютных полей stars
-        if is_curr and ucur == "stars":
-            bbox = draw.textbbox((0, 0), text, font=font_24h_val)
+
+        # Денежный символ сразу после числа — звезда (stars) или "$" (usdt), единая группа с числом
+        if is_curr:
+            bbox = draw.textbbox((value_x, value_y), text, font=font_24h_val, anchor="lt")
             tw = bbox[2] - bbox[0]
-            star_size = font_24h_val.size
-            gap = 4  # 3-5px gap
-            star_x = int(value_x + tw + gap + star_size / 2)
-            star_y = int(value_y + star_size / 2)
-            draw_star(draw, star_x, star_y, star_size, fill=color_24h)
+            draw_ccy_symbol(
+                "star" if ucur == "stars" else "dollar",
+                value_x + tw, glyph_cy(bbox[1], bbox[3]), font_24h_val.size, white)
 
     buf = io.BytesIO()
     img.convert("RGB").save(buf, "JPEG", quality=85)

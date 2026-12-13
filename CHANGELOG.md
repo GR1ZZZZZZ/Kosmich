@@ -1065,3 +1065,7 @@
 - Replaced nested same-quote literals inside f-strings ({EMOJI['x']} → {EMOJI["x"]}) — 54 sites; PEP 701 syntax broke Python 3.11 on shared hosting
 **2026-12-15: tasks.py — fix stuck "Назад" button**
 - `_LAST_EDIT` sig cache went stale when screens edited the message directly (help, ref, top fallback, tasks, withdraw submit, `_rich_edit`) without invalidating it; `back_to_card` then skipped the edit thinking content was unchanged. Now every untracked edit pops `_LAST_EDIT[msg_id]`.
+**2026-12-15: tasks.py — help/stats card symbol alignment**
+- Bottom "За 24ч:" value groups (earned/withdrawn) shifted left ~30px with min_x guard against the baked label
+- Stars and new white "$" (usdt) glyphs positioned via textbbox glyph center, optically aligned with digits
+- "$" drawn as text glyph sized to star diameter, pure white
