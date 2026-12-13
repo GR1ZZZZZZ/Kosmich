@@ -10,10 +10,15 @@ env FIXED_REWARD_<SOURCE> или спец-ключами BOTOHUB_*/LINKNI_*/TRAF
 traffy $0.0117/$0.0076 по типу, trafsly 0.8₽ — как botohub 0.8₽).
 """
 import os
+import time
 
 from .models import Sponsor
 
 USER_SHARE = float(os.getenv("SPONSOR_USER_SHARE", "0.25") or 0.25)
+
+# Global USD/RUB cache: (timestamp, rate)
+_USD_RUB_CACHE: tuple[float, float] | None = None
+_USD_RUB_TTL = 300.0  # 5 minutes
 
 SOURCE_CCY = {
     "piarflow": "RUB",
@@ -62,9 +67,16 @@ def _fixed_reward(source: str, kind: str = "") -> float:
 
 async def _usd_rub() -> float:
     import aiohttp
+    global _USD_RUB_CACHE
+    now = time.time()
+    if _USD_RUB_CACHE and (now - _USD_RUB_CACHE[0]) < _USD_RUB_TTL:
+        return _USD_RUB_CACHE[1]
     from .adapters.traffy import _usd_rub_rate
     async with aiohttp.ClientSession() as s:
-        return await _usd_rub_rate(s)
+        rate = await _usd_rub_rate(s)
+    if rate:
+        _USD_RUB_CACHE = (now, rate)
+    return rate
 
 
 def source_ccy(source: str) -> str:

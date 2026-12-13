@@ -2536,13 +2536,13 @@ async def _credited_task_urls(uid: int) -> set:
 
 
 async def _task_pool(uid: int, chat_id: int) -> list:
-    """Пул спонсоров юзера: адаптеры по цене desc + linkni всегда последним. Без лимита."""
+    """Пул спонсоров юзера: адаптеры по цене desc + linkni всегда последним. Лимит 10."""
     credited = await _credited_task_urls(uid)
     seen = (_TASK_Q.get(uid) or {}).get("seen") or set()
     items = []
     try:
         sps = await sponsor_integration.get_sponsors_for_user(
-            uid, chat_id, limit=50, surface="tasks")
+            uid, chat_id, limit=10, surface="tasks")
     except Exception as e:
         print(f"tasks pool failed uid={uid}: {e}")
         sps = []

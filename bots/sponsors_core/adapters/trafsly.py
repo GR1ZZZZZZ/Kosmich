@@ -81,7 +81,7 @@ class TrafslyAdapter(BaseAdapter):
             if self._proxy and self._proxy.startswith("socks5://"):
                 from aiohttp_socks import ProxyConnector
                 connector = ProxyConnector.from_url(self._proxy, ssl=False, limit=10, limit_per_host=5, rdns=True)
-            self._session = aiohttp.ClientSession(connector=connector, timeout=aiohttp.ClientTimeout(total=30, connect=10))
+            self._session = aiohttp.ClientSession(connector=connector, timeout=aiohttp.ClientTimeout(total=10, connect=5))
         return self._session
 
     async def close(self):

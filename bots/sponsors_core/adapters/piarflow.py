@@ -45,7 +45,7 @@ class PiarFlowAdapter(BaseAdapter):
                 )
             self._session = aiohttp.ClientSession(
                 connector=connector,
-                timeout=aiohttp.ClientTimeout(total=30, connect=10)
+                timeout=aiohttp.ClientTimeout(total=10, connect=5)
             )
         return self._session
 
