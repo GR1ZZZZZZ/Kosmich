@@ -257,10 +257,14 @@ async def sponsor_task_counts(bot_name: str, since_ts: int | None = None) -> dic
     Источник: sponsors.db — union subscription_events(action='subscribed')
     и user_subscriptions(status='subscribed'), дедуп по (user_id, sponsor_id).
     Own-каналы сюда не входят (это обязательные подписки, не спонсоры).
-    since_ts — unix timestamp; created_at/updated_at в sponsors.db в UTC.
+    since_ts — unix timestamp (UTC); created_at/updated_at в sponsors.db в МСК (UTC+3).
     """
-    tf_e = "AND strftime('%s', created_at) >= ?" if since_ts else ""
-    tf_u = "AND strftime('%s', updated_at) >= ?" if since_ts else ""
+    # DB dates are MSK (UTC+3). Convert to UTC by subtracting 3h, then strftime as local.
+    # datetime(created_at, '-3 hours') gives UTC time; strftime without modifier
+    # treats it as local (MSK) which correctly gives UTC timestamp.
+    # CAST to INTEGER because strftime returns STRING and string comparison is broken.
+    tf_e = "AND CAST(strftime('%s', datetime(created_at, '-3 hours')) AS INTEGER) >= ?" if since_ts else ""
+    tf_u = "AND CAST(strftime('%s', datetime(updated_at, '-3 hours')) AS INTEGER) >= ?" if since_ts else ""
     params = [bot_name] + ([since_ts] if since_ts else []) + \
              [bot_name] + ([since_ts] if since_ts else [])
     async with aiosqlite.connect(DB_PATH) as db:
@@ -313,8 +317,10 @@ async def sponsor_task_counts_all(bot_name: str, conn) -> dict:
 
 async def sponsor_task_counts_detail(bot_name: str, since_ts: int | None = None) -> dict:
     """Как sponsor_task_counts, но с разбивкой по сервисам: {uid: {source: cnt}}."""
-    tf_e = "AND strftime('%s', created_at) >= ?" if since_ts else ""
-    tf_u = "AND strftime('%s', updated_at) >= ?" if since_ts else ""
+    # DB dates are MSK (UTC+3). Convert to UTC by subtracting 3h.
+    # CAST to INTEGER because strftime returns STRING.
+    tf_e = "AND CAST(strftime('%s', datetime(created_at, '-3 hours')) AS INTEGER) >= ?" if since_ts else ""
+    tf_u = "AND CAST(strftime('%s', datetime(updated_at, '-3 hours')) AS INTEGER) >= ?" if since_ts else ""
     params = [bot_name] + ([since_ts] if since_ts else []) + \
              [bot_name] + ([since_ts] if since_ts else [])
     async with aiosqlite.connect(DB_PATH) as db:
