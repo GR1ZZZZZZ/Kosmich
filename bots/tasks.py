@@ -29,7 +29,9 @@ def _load_env_fallback(env_path: Path):
                 os.environ.setdefault(key.strip(), value.strip())
 
 
-_ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+_here = Path(__file__).resolve().parent
+_ENV_CANDIDATES = [_here / ".env", _here.parent / ".env", _here.parent.parent / ".env", Path(".env")]
+_ENV_PATH = next((p for p in _ENV_CANDIDATES if p.exists()), _ENV_CANDIDATES[0])
 try:
     from dotenv import load_dotenv
     load_dotenv(_ENV_PATH)
