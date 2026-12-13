@@ -23,8 +23,8 @@ ORDERS_DB = str(DATA_DIR / "own_orders.db")
 
 # Override with env for local development
 import os
-SPONSORS_DB = os.getenv("OWN_SPONSORS_DB_PATH", "bots/data/own_sponsors.db")
-ORDERS_DB = os.getenv("OWN_ORDERS_DB_PATH", "bots/data/own_orders.db")
+SPONSORS_DB = os.getenv("OWN_SPONSORS_DB_PATH", "data/own_sponsors.db")
+ORDERS_DB = os.getenv("OWN_ORDERS_DB_PATH", "data/own_orders.db")
 
 SPONSOR_HOLD_SECONDS = 86400  # hold -> confirmed через 24ч
 

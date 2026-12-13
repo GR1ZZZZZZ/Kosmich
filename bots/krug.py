@@ -104,7 +104,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Database path - configurable via env for Amvera
-DB_PATH = Path(os.getenv("DB_PATH_KRUG", "bots/data/krug_users.db"))
+DB_PATH = Path(os.getenv("DB_PATH_KRUG", "data/krug_users.db"))
 
 def get_db_path() -> str:
     """Get absolute path to database file"""
