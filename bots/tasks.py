@@ -1,4 +1,10 @@
 import asyncio
+try:
+    import pysqlite3 as _sqlite3
+    import sys as _sys
+    _sys.modules["sqlite3"] = _sqlite3
+except ImportError:
+    pass
 import aiosqlite
 import calendar
 import io
@@ -352,6 +358,63 @@ def _tick(label: str, t0: float) -> float:
 
 def connect_db():
     return aiosqlite.connect(DB_PATH, timeout=60)
+
+
+async def _ref_graph():
+    """Referral graph for currency users: parent map, created_at, children adjacency."""
+    async with connect_db() as db:
+        cur = await db.execute(
+            "SELECT user_id, referrer_id, created_at FROM users WHERE currency IS NOT NULL")
+        rows = await cur.fetchall()
+    parent, created, children = {}, {}, {}
+    for uid, rid, cat in rows:
+        parent[uid] = rid
+        created[uid] = cat or 0
+        if rid:
+            children.setdefault(rid, []).append(uid)
+    return parent, created, children
+
+
+def _descendants(children: dict, uid: int, max_depth: int = 3):
+    """BFS descendants of uid up to max_depth -> list of (depth, rid)."""
+    out, seen, frontier = [], {uid}, [uid]
+    for d in range(1, max_depth + 1):
+        nxt = []
+        for p in frontier:
+            for c in children.get(p, ()):
+                if c not in seen:
+                    seen.add(c)
+                    nxt.append(c)
+                    out.append((d, c))
+        frontier = nxt
+    return out
+
+
+def _ref_counts(parent: dict, created: dict, cutoff=None):
+    """Per-root descendant counts (depth<=3) — replaces WITH RECURSIVE tree queries."""
+    counts = {}
+    for uid, cat in created.items():
+        if cutoff and cat < cutoff:
+            continue
+        p, d, seen = parent.get(uid), 0, {uid}
+        while p in parent and d < 3 and p not in seen:
+            seen.add(p)
+            d += 1
+            counts[p] = counts.get(p, 0) + 1
+            p = parent.get(p)
+    return counts
+
+
+async def _ref_children_all():
+    """Children adjacency for ALL users (no currency filter)."""
+    async with connect_db() as db:
+        cur = await db.execute("SELECT user_id, referrer_id FROM users")
+        rows = await cur.fetchall()
+    children = {}
+    for uid, rid in rows:
+        if rid:
+            children.setdefault(rid, []).append(uid)
+    return children
 
 
 async def init_db():
@@ -2130,15 +2193,8 @@ async def ref_screen(callback: CallbackQuery):
     user = await get_user(uid) or {}
     ucur = user.get("currency") or "usdt"
     async with connect_db() as db:
-        cur = await db.execute(
-            """WITH RECURSIVE refs(rid, depth) AS (
-                   SELECT user_id, 1 FROM users WHERE referrer_id = ? AND currency IS NOT NULL
-                   UNION ALL
-                   SELECT u.user_id, r.depth + 1
-                   FROM users u JOIN refs r ON u.referrer_id = r.rid
-                   WHERE r.depth < 3 AND u.currency IS NOT NULL
-               ) SELECT depth, rid FROM refs""", (uid,))
-        rows = await cur.fetchall()
+        _, _, _children = await _ref_graph()
+        rows = _descendants(_children, uid)
         cur = await db.execute(
             "SELECT COALESCE(SUM(amount_usd),0) FROM credits "
             "WHERE user_id=? AND kind='ref' AND status != 'clawed'", (uid,))
@@ -2283,15 +2339,8 @@ async def profile_screen(callback: CallbackQuery):
             "SELECT COALESCE(SUM(amount_usd),0) FROM credits "
             "WHERE user_id=? AND status != 'clawed'", (uid,))
         earned = (await cur.fetchone())[0] or 0.0
-        cur = await db.execute(
-            """WITH RECURSIVE refs(rid, depth) AS (
-                   SELECT user_id, 1 FROM users WHERE referrer_id = ? AND currency IS NOT NULL
-                   UNION ALL
-                   SELECT u.user_id, r.depth + 1
-                   FROM users u JOIN refs r ON u.referrer_id = r.rid
-                   WHERE r.depth < 3 AND u.currency IS NOT NULL
-               ) SELECT COUNT(*) FROM refs""", (uid,))
-        refs = (await cur.fetchone())[0] or 0
+        _, _, _children = await _ref_graph()
+        refs = len(_descendants(_children, uid))
     uav = await _avatar(uid)
     _t0 = _tick("profile.avatar", time.time())
     png = generate_user_card(
@@ -2344,28 +2393,9 @@ async def _top_data(period: str):
                 "WHERE kind='task' AND status != 'clawed' "
                 "GROUP BY user_id ORDER BY c DESC LIMIT 10")
         top_tasks = await cur.fetchall()
-        if cutoff:
-            cur = await db.execute(
-                """WITH RECURSIVE tree(root, rid, depth, cat) AS (
-                       SELECT user_id, user_id, 0, created_at FROM users WHERE currency IS NOT NULL
-                       UNION ALL
-                       SELECT t.root, u.user_id, t.depth + 1, u.created_at
-                       FROM users u JOIN tree t ON u.referrer_id = t.rid
-                       WHERE t.depth < 3 AND u.currency IS NOT NULL
-                   ) SELECT root, COUNT(*) c FROM tree
-                   WHERE root != rid AND cat >= ?
-                   GROUP BY root ORDER BY c DESC LIMIT 10""", (cutoff,))
-        else:
-            cur = await db.execute(
-                """WITH RECURSIVE tree(root, rid, depth) AS (
-                       SELECT user_id, user_id, 0 FROM users WHERE currency IS NOT NULL
-                       UNION ALL
-                       SELECT t.root, u.user_id, t.depth + 1
-                       FROM users u JOIN tree t ON u.referrer_id = t.rid
-                       WHERE t.depth < 3 AND u.currency IS NOT NULL
-                   ) SELECT root, COUNT(*) c FROM tree
-                   WHERE root != rid GROUP BY root ORDER BY c DESC LIMIT 10""")
-        top_refs = await cur.fetchall()
+        _parent, _created, _ = await _ref_graph()
+        _counts = _ref_counts(_parent, _created, cutoff)
+        top_refs = sorted(_counts.items(), key=lambda kv: -kv[1])[:10]
     ids = {r[0] for r in top_tasks} | {r[0] for r in top_refs}
     names = {}
     if ids:
@@ -2384,27 +2414,8 @@ async def _section_counts(section: str, period: str) -> dict:
     cutoff = int(time.time()) - secs if secs else None
     async with connect_db() as db:
         if section == "refs":
-            if cutoff:
-                cur = await db.execute(
-                    """WITH RECURSIVE tree(root, rid, depth, cat) AS (
-                           SELECT user_id, user_id, 0, created_at FROM users WHERE currency IS NOT NULL
-                           UNION ALL
-                           SELECT t.root, u.user_id, t.depth + 1, u.created_at
-                           FROM users u JOIN tree t ON u.referrer_id = t.rid
-                           WHERE t.depth < 3 AND u.currency IS NOT NULL
-                       ) SELECT root, COUNT(*) c FROM tree
-                       WHERE root != rid AND cat >= ?
-                       GROUP BY root""", (cutoff,))
-            else:
-                cur = await db.execute(
-                    """WITH RECURSIVE tree(root, rid, depth) AS (
-                           SELECT user_id, user_id, 0 FROM users WHERE currency IS NOT NULL
-                           UNION ALL
-                           SELECT t.root, u.user_id, t.depth + 1
-                           FROM users u JOIN tree t ON u.referrer_id = t.rid
-                           WHERE t.depth < 3 AND u.currency IS NOT NULL
-                       ) SELECT root, COUNT(*) c FROM tree
-                       WHERE root != rid GROUP BY root""")
+            _parent, _created, _ = await _ref_graph()
+            return _ref_counts(_parent, _created, cutoff)
         elif cutoff:
             cur = await db.execute(
                 "SELECT user_id, COUNT(*) c FROM credits "
@@ -3695,13 +3706,8 @@ async def _wd_admin_text(wid: int, user: dict, amount_usd: float,
             "SELECT COUNT(*) FROM credits WHERE user_id=? AND kind='task' AND status != 'clawed'",
             (user["user_id"],))
         tasks_done = (await cur.fetchone())[0] or 0
-        cur = await db.execute(
-            "WITH RECURSIVE refs(rid, depth) AS ("
-            "SELECT user_id, 1 FROM users WHERE referrer_id = ? "
-            "UNION ALL SELECT u.user_id, r.depth + 1 FROM users u "
-            "JOIN refs r ON u.referrer_id = r.rid WHERE r.depth < 3) "
-            "SELECT COUNT(*) FROM refs", (user["user_id"],))
-        refs_total = (await cur.fetchone())[0] or 0
+        _children_all = await _ref_children_all()
+        refs_total = len(_descendants(_children_all, user["user_id"]))
     m_name = {"stars": "Звёзды (fragment)", "cryptobot": "CryptoBot",
               "xrocket": "xRocket"}.get(method, method)
     amt_disp = f"{amount_usd / USD_PER_STAR:.0f} {E_STAR}" if ucur == "stars" else f"${amount_usd:.4f}"

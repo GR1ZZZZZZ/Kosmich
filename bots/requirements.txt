@@ -4,3 +4,4 @@ aiohttp_socks==0.11.0
 aiosqlite==0.21.0
 Pillow==10.4.0
 python-dotenv==1.2.1
+pysqlite3-binary==0.5.4.post2
