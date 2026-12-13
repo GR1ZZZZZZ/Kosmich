@@ -733,25 +733,35 @@ async def render_help_card(
     Наносит только динамические значения в заданные координаты."""
     import io
     import math
-    from aiogram import Bot
-    from aiogram.client.session.aiohttp import AiohttpSession
 
-    # Загружаем фон через bot API (file_id), кэшируем
+    # Загружаем фон: сначала локальный файл, затем Telegram API
     if not hasattr(render_help_card, "_bg_cache"):
         render_help_card._bg_cache = None
 
     if render_help_card._bg_cache is None:
-        session = AiohttpSession()
-        temp_bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)
-        try:
-            file = await temp_bot.get_file(HELP_PHOTO_FID)
-            data = await temp_bot.download_file(file.file_path)
-            raw = data.read() if hasattr(data, "read") else data
-            render_help_card._bg_cache = Image.open(io.BytesIO(raw)).convert("RGBA")
-        except Exception:
-            render_help_card._bg_cache = Image.new("RGBA", (1280, 770), (0, 0, 0, 0))
-        finally:
-            await temp_bot.session.close()
+        # 1. Пробуем локальный файл
+        local_bg = ASSETS_DIR / "help_bg.jpg"
+        if local_bg.exists():
+            try:
+                render_help_card._bg_cache = Image.open(local_bg).convert("RGBA")
+            except Exception:
+                pass
+        
+        # 2. Фоллбек: Telegram API
+        if render_help_card._bg_cache is None:
+            from aiogram import Bot
+            from aiogram.client.session.aiohttp import AiohttpSession
+            session = AiohttpSession()
+            temp_bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)
+            try:
+                file = await temp_bot.get_file(HELP_PHOTO_FID)
+                data = await temp_bot.download_file(file.file_path)
+                raw = data.read() if hasattr(data, "read") else data
+                render_help_card._bg_cache = Image.open(io.BytesIO(raw)).convert("RGBA")
+            except Exception:
+                render_help_card._bg_cache = Image.new("RGBA", (1280, 770), (0, 0, 0, 0))
+            finally:
+                await temp_bot.session.close()
 
     img = render_help_card._bg_cache.copy()
     draw = ImageDraw.Draw(img, "RGBA")
