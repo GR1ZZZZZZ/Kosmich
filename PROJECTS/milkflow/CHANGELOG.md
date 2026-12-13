@@ -66,3 +66,4 @@
 - `WD_PAYOUT_FID` now falls back to `_WD_CARD_TPL` file_ids (stars/cryptobot/xrocket/gifts) — payout success photo + channel post now actually send a photo (env vars were empty)
 - `.env`: added empty `TASKS_WD_SCREEN_FID_STARS`/`TASKS_WD_SCREEN_FID_USDT` — need real file_ids from user
 - fix(tasks): stray `</b>` in gift_select/gift_extra texts caused "can't parse entities: Unexpected end tag" on edit_text
+- perf(tasks): cache bot.me() globally, TTL-cache get_user_profile_photos (120s, was every render), JPEG q90→85/q92→88 for smaller uploads

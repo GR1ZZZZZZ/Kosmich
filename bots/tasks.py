@@ -688,7 +688,7 @@ def generate_user_card(ucur: str, avatar_raw, full_name: str, username: str,
                           fill=(240, 244, 252, 255), anchor="ls")
 
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "JPEG", quality=90)
+    img.convert("RGB").save(buf, "JPEG", quality=85)
     return buf.getvalue()
 
 
@@ -933,7 +933,7 @@ async def render_help_card(
             draw_star(draw, star_x, star_y, star_size, fill=color_24h)
 
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "JPEG", quality=90)
+    img.convert("RGB").save(buf, "JPEG", quality=85)
     return buf.getvalue()
 
 
@@ -1043,6 +1043,8 @@ def _snowman(draw, cx, base_y, s):
 
 _BG_CACHE = {}
 _AVATAR_CACHE = {}
+_BOT_ME = None
+_AVATAR_TTL = 120
 _TOP_TPL = {}
 _WD_CARD_TPL_CACHE = {}
 _PIGGY_TPL = {}
@@ -1143,25 +1145,35 @@ def _make_bg(ucur: str, w: int, h: int) -> Image.Image:
     return img
 
 
+async def _bot_me():
+    global _BOT_ME
+    if _BOT_ME is None:
+        _BOT_ME = await bot.me()
+    return _BOT_ME
+
+
 async def _avatar(user_id: int):
     """(raw_bytes|None, file_unique_id|None). Кэш по file_unique_id —
-    скачивание только при смене аватара."""
+    скачивание только при смене аватара, проверка раз в _AVATAR_TTL сек."""
+    ent = _AVATAR_CACHE.get(user_id)
+    if ent and time.time() - ent[2] < _AVATAR_TTL:
+        return ent[1], ent[0]
     try:
         ph = await bot.get_user_profile_photos(user_id, limit=1)
         photos = ph.photos[0] if ph and ph.photos else []
         if not photos:
+            _AVATAR_CACHE[user_id] = (None, None, time.time())
             return None, None
         p = photos[-1]
-        ent = _AVATAR_CACHE.get(user_id)
         if ent and ent[0] == p.file_unique_id:
-            return ent[1], p.file_unique_id
+            _AVATAR_CACHE[user_id] = (ent[0], ent[1], time.time())
+            return ent[1], ent[0]
         f = await bot.get_file(p.file_id)
         data = await bot.download_file(f.file_path)
         raw = data.read() if hasattr(data, "read") else data
-        _AVATAR_CACHE[user_id] = (p.file_unique_id, raw)
+        _AVATAR_CACHE[user_id] = (p.file_unique_id, raw, time.time())
         return raw, p.file_unique_id
     except Exception:
-        ent = _AVATAR_CACHE.get(user_id)
         return (ent[1], ent[0]) if ent else (None, None)
 
 
@@ -1309,7 +1321,7 @@ async def render_card(user: dict, bot_me, ucur: str, balance_usd: float,
         draw.text((bx + bav_size + 18, by + 48), bsub, font=_font(24), fill=(190, 205, 220, 255))
 
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "JPEG", quality=90)
+    img.convert("RGB").save(buf, "JPEG", quality=85)
     return buf.getvalue()
 
 
@@ -1460,7 +1472,7 @@ async def _send_rich_photo(
 
 async def send_main_card(chat_id: int, user: dict):
     ucur = user["currency"] or "usdt"
-    bot_me = await bot.me()
+    bot_me = await _bot_me()
     paid = await paid_total_usd()
     async with connect_db() as db:
         cur = await db.execute("SELECT main_msg_id FROM users WHERE user_id = ?",
@@ -1775,7 +1787,7 @@ async def help_screen(callback: CallbackQuery):
     ucur = (user or {}).get("currency") or "usdt"
     notif_icon = "5260325873688518261" if notif else "5258267368877989660"
     
-    bot_me = await bot.me()
+    bot_me = await _bot_me()
     bname = escape(bot_me.first_name or bot_me.username or "Tasks")
     _t0 = _tick("help.db+me", time.time())
 
@@ -1906,7 +1918,7 @@ async def back_to_card(callback: CallbackQuery):
     uid = user["user_id"]
     ucur = user.get("currency") or "usdt"
 
-    bot_me = await bot.me()
+    bot_me = await _bot_me()
     paid = await paid_total_usd()
 
     uav, bav = await asyncio.gather(
@@ -1998,7 +2010,7 @@ async def ref_screen(callback: CallbackQuery):
         if depth in by_level:
             by_level[depth].append(rid)
 
-    bot_me = await bot.me()
+    bot_me = await _bot_me()
     code = await _ref_code(user)
     invite = (f"https://t.me/{bot_me.username}?start=ref_{code}"
               if bot_me.username and code else "")
@@ -2344,7 +2356,7 @@ def render_top_card(tpl, place: int, top_pct: float, avatar_raw,
     _c(count, 1376 * sx, 752.7 * sy, 58, 220 * sx)
 
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "JPEG", quality=90)
+    img.convert("RGB").save(buf, "JPEG", quality=85)
     return buf.getvalue()
 
 
@@ -3025,7 +3037,7 @@ async def render_withdraw_card(ucur: str, tpl_key: str,
               font=font, fill=(255, 255, 255, 255), anchor="ls")
 
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "JPEG", quality=92)
+    img.convert("RGB").save(buf, "JPEG", quality=88)
     return buf.getvalue()
 
 
@@ -3081,7 +3093,7 @@ async def render_wd_bg(ucur: str, balance_usd: float, hold_usd: float, withdrawn
             icy = (bbox[1] + bbox[3]) // 2 - icon_size // 2
             img.paste(icon, (ix, icy), icon)
     buf = io.BytesIO()
-    img.save(buf, "JPEG", quality=92)
+    img.save(buf, "JPEG", quality=88)
     return buf.getvalue()
 
 
@@ -4464,7 +4476,7 @@ def render_piggy_card(ucur: str, tpl, tickets: int, total_tickets: int,
               str(total_tickets), font=nfont, fill=_PIGGY_COLOR)
 
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "JPEG", quality=90)
+    img.convert("RGB").save(buf, "JPEG", quality=85)
     return buf.getvalue()
 
 
@@ -4703,7 +4715,7 @@ async def render_piggy_results(
                   txt, font=font, fill=white)
     
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "JPEG", quality=90)
+    img.convert("RGB").save(buf, "JPEG", quality=85)
     return buf.getvalue()
 
 
@@ -5235,7 +5247,7 @@ async def _send_test_withdraw_card(message: Message, tpl_key: str, ucur: str):
     from datetime import datetime
     user_avatar = await _avatar(message.from_user.id)
     bot_avatar = await _avatar(bot.id)
-    bot_me = await bot.me()
+    bot_me = await _bot_me()
     # Тестовые суммы:
     # cryptobot: $0.06, xrocket: $1.74, stars: 100⭐ ($1.50), gifts: 15⭐ ($0.225)
     if tpl_key == "cryptobot":
