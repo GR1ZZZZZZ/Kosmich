@@ -8967,8 +8967,8 @@ async def admin_command(message: Message):
     kb.row(InlineKeyboardButton(text="Закрыть", callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
     text = (
-        f'<h1>{EMOJI["stats"]} Админ-панель</h1><br>'
-        f'<blockquote>{EMOJI["info"]} Выберите раздел</blockquote>'
+        f"<b>{EMOJI['stats']} Админ-панель</b>\n\n"
+        f"Выберите раздел:"
     )
     # Send new message and save its ID for future edits
     sent_msg = await message.answer(text, reply_markup=kb.as_markup(), parse_mode='HTML')
@@ -9065,8 +9065,8 @@ async def admin_stats_menu_callback(callback_query: CallbackQuery):
     kb.row(InlineKeyboardButton(text="Закрыть", callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
     text = (
-        f'<h1>{EMOJI["stats"]} Админ-панель</h1><br>'
-        f'<blockquote>{EMOJI["info"]} Выберите раздел</blockquote>'
+        f"<b>{EMOJI['stats']} Админ-панель</b>\n\n"
+        f"Выберите раздел:"
     )
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
@@ -9332,8 +9332,7 @@ async def admin_overview_callback(callback_query: CallbackQuery):
     ])
     
     text = (
-        f'<h1>{EMOJI["stats"]} Статистика проекта</h1><br>'
-        f'<blockquote>{EMOJI["info"]} Реф: {ref_health}</blockquote><br>\n'
+        f"<b>{EMOJI['stats']} СТАТИСТИКА ПРОЕКТА</b>  Реф: {ref_health}\n\n"
         f"{sec_users}\n\n"
         f"{sec_finance}\n\n"
         f"{sec_miner}\n\n"
