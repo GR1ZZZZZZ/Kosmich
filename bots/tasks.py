@@ -6089,10 +6089,10 @@ async def admin_sponsors(callback: CallbackQuery):
         sections.append(
             f'<b>{EMOJI["tab_sponsors"]} {name}</b>'
             f'<table striped compact>'
-            f'{_adm_row(f"{EMOJI["tasks"]} Подписок (pool/API)", f"{pool_subs:,} / {subs_api:,}")}'
-            f'{_adm_row(f"{EMOJI["group"]} Уник. юзеров", f"{pool_users:,}")}'
-            f'{_adm_row(f"{EMOJI["money"]} Заработано", earned_display + extra)}'
-            f'</table><br>'
+            + _adm_row(f'{EMOJI["tasks"]} Подписок (pool/API)', f'{pool_subs:,} / {subs_api:,}')
+            + _adm_row(f'{EMOJI["group"]} Уник. юзеров', f'{pool_users:,}')
+            + _adm_row(f'{EMOJI["money"]} Заработано', earned_display + extra)
+            + f'</table><br>'
         )
 
     html = (
@@ -6101,11 +6101,11 @@ async def admin_sponsors(callback: CallbackQuery):
 
         f'<b>ИТОГО: Подписок {total_subs:,} | Заработано ~{total_revenue_rub:,.2f}₽</b>'
         f'<table striped compact>'
-        f'{_adm_row("Всего подписок (pool)", f"{pool["total"]["subscribed"]:,}")}'
-        f'{_adm_row("Уник. юзеров (все сервисы)", f"{pool["total"]["unique_users"]:,}")}'
-        f'{_adm_row("Выдано спонсоров", f"{pool["total"]["issued"]:,}")}'
-        f'{_adm_row("Отписок / штрафов", f"{pool["total"]["unsubscribed"]:,} / {pool["total"]["active_penalties"]:,}")}'
-        f'</table><br>'
+        + _adm_row("Всего подписок (pool)", f'{pool["total"]["subscribed"]:,}')
+        + _adm_row("Уник. юзеров (все сервисы)", f'{pool["total"]["unique_users"]:,}')
+        + _adm_row("Выдано спонсоров", f'{pool["total"]["issued"]:,}')
+        + _adm_row("Отписок / штрафов", f'{pool["total"]["unsubscribed"]:,} / {pool["total"]["active_penalties"]:,}')
+        + f'</table><br>'
 
         + '<b>По ботам (sponsors.db)</b>'
         + '<table striped compact>' + "".join(bot_rows or [_adm_row("Нет данных", "")]) + '</table><br>'
@@ -6578,20 +6578,20 @@ async def admin_check_user_process(message: Message, state: FSMContext):
     html = (
         f'<h1>{EMOJI["search"]} Профиль: {_clickable_name(target_id, u.get("full_name"), u.get("username"))}</h1><br>'
         f'<table striped compact>'
-        f'{_adm_row("ID", f"<code>{target_id}</code>")}'
-        f'{_adm_row("Username", f"@{u.get('username') or '—'}")}'
-        f'{_adm_row("Валюта", u.get("currency") or "не выбрана")}'
-        f'{_adm_row(f"{EMOJI['wallet']} Баланс", f"${u.get('balance', 0):.4f}")}'
-        f'{_adm_row(f"{EMOJI['clock']} Холд", f"${u.get('held_balance', 0):.4f}")}'
-        f'{_adm_row(f"{EMOJI['tasks']} Подписок", f"{subs}")}'
-        f'{_adm_row(f"{EMOJI['group']} Реф. заработок", f"${ref_earned:.2f}")}'
-        f'{_adm_row(f"{EMOJI['group']} Приглашено", f"{invited}")}'
-        f'{_adm_row(f"{EMOJI['money']} Выведено", f"${withdrawn:.2f}")}'
-        f'{_adm_row(f"{EMOJI['piggy']} Побед в копилке", f"{piggy_wins}")}'
-        f'{_adm_row("Реф. цепочка", chain_text)}'
-        f'{_adm_row(f"{EMOJI["eyes"]} Последняя активность", last_seen_str)}'
-        f'{_adm_row(f"{EMOJI["ban"]} Статус", "🚫 Забанен" if is_banned else "✅ Активен")}'
-        f'</table>'
+        + _adm_row("ID", f'<code>{target_id}</code>')
+        + _adm_row("Username", f'@{u.get("username") or "—"}')
+        + _adm_row("Валюта", u.get("currency") or "не выбрана")
+        + _adm_row(f'{EMOJI["wallet"]} Баланс', f'${u.get("balance", 0):.4f}')
+        + _adm_row(f'{EMOJI["clock"]} Холд', f'${u.get("held_balance", 0):.4f}')
+        + _adm_row(f'{EMOJI["tasks"]} Подписок', f'{subs}')
+        + _adm_row(f'{EMOJI["group"]} Реф. заработок', f'${ref_earned:.2f}')
+        + _adm_row(f'{EMOJI["group"]} Приглашено', f'{invited}')
+        + _adm_row(f'{EMOJI["money"]} Выведено', f'${withdrawn:.2f}')
+        + _adm_row(f'{EMOJI["piggy"]} Побед в копилке', f'{piggy_wins}')
+        + _adm_row("Реф. цепочка", chain_text)
+        + _adm_row(f'{EMOJI["eyes"]} Последняя активность', last_seen_str)
+        + _adm_row(f'{EMOJI["ban"]} Статус', "🚫 Забанен" if is_banned else "✅ Активен")
+        + f'</table>'
     )
 
     kb = InlineKeyboardMarkup(inline_keyboard=[

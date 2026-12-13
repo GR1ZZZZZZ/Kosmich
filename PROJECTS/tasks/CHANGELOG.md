@@ -131,3 +131,4 @@
 - back callback: edit_message_media + edit_message_text(rich_message) first (like help/profile), then caption fallback; works for both message types.
 - back callback: try photo+caption edit first (help/from back), then rich message edit; profile_screen edit-first like help.
 - Task queue: _task_pool always appends linkni at the end (even if pool was empty); _render_task/t_check/t_skip force refresh pool if empty before showing "no tasks" — linkni always present.
+- Fixed remaining PEP 701 f-string nesting in admin sponsors/profile cards (lines ~6090, ~6104, ~6579): unwrapped redundant f'{...}' around _adm_row calls and switched inner f-strings to single quotes — now parses on Python 3.11 (verified via tokenize scan, 0 violations).
