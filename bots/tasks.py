@@ -1032,6 +1032,7 @@ def _snowman(draw, cx, base_y, s):
 
 _BG_CACHE = {}
 _AVATAR_CACHE = {}
+_HELP_CARD_CACHE = {}  # {ucur: (timestamp, file_id, avatar_bytes)}
 _TOP_TPL = {}
 _WD_CARD_TPL_CACHE = {}
 _PIGGY_TPL = {}
@@ -1767,32 +1768,48 @@ async def help_screen(callback: CallbackQuery):
     bot_me = await bot.me()
     bname = escape(bot_me.first_name or bot_me.username or "Tasks")
     
-    # Get bot's avatar, name, username for the help card
-    avatar_bytes = None
-    full_name = bot_me.first_name or "Tasks"
-    username = bot_me.username or ""
-    try:
-        avatar_data = await _avatar(bot_me.id)
-        if avatar_data:
-            avatar_bytes = avatar_data[0]  # _avatar returns (raw_bytes, file_unique_id)
-    except Exception:
-        pass
-    
-    # Generate help card with stats rendered on background
-    png = await render_help_card(
-        total_users=total_users,
-        new_24h=new_24h,
-        total_tasks=done,  # done = total completed tasks
-        tasks_24h=done_24,
-        total_earned_usd=earned,
-        earned_24h_usd=earned_24,
-        total_withdrawn_usd=total_wd,
-        withdrawn_24h_usd=wd_24h,
-        ucur=ucur,
-        avatar_bytes=avatar_bytes,
-        full_name=full_name,
-        username=username,
-    )
+    # Cache key for help card
+    import time as _time
+    now = _time.time()
+    cached = _HELP_CARD_CACHE.get(ucur)
+    if cached and (now - cached[0]) < 30:
+        file_id, cached_avatar = cached[1], cached[2]
+        avatar_bytes = cached_avatar
+    else:
+        # Get bot's avatar once, cache it
+        avatar_bytes = None
+        full_name = bot_me.first_name or "Tasks"
+        username = bot_me.username or ""
+        try:
+            avatar_data = await _avatar(bot_me.id)
+            if avatar_data:
+                avatar_bytes = avatar_data[0]
+        except Exception:
+            pass
+        
+        # Generate help card with stats rendered on background
+        png = await render_help_card(
+            total_users=total_users,
+            new_24h=new_24h,
+            total_tasks=done,
+            tasks_24h=done_24,
+            total_earned_usd=earned,
+            earned_24h_usd=earned_24,
+            total_withdrawn_usd=total_wd,
+            withdrawn_24h_usd=wd_24h,
+            ucur=ucur,
+            avatar_bytes=avatar_bytes,
+            full_name=full_name,
+            username=username,
+        )
+        
+        # Upload to Telegram and cache file_id
+        try:
+            sent = await bot.send_photo(chat_id=ADMIN_ID, photo=BufferedInputFile(png, "help.png"))
+            file_id = sent.photo[-1].file_id
+            _HELP_CARD_CACHE[ucur] = (now, file_id, avatar_bytes)
+        except Exception:
+            file_id = None
     
     html = f'<img src="tg://photo?id=help"/><h1>{bname}</h1>'
     
@@ -1822,17 +1839,35 @@ async def help_screen(callback: CallbackQuery):
             icon_custom_emoji_id="5258236805890710909")],
     ])
     
-    # Edit with rich message including the rendered card
+    # Edit with rich message using cached file_id
     try:
-        await bot.edit_message_text(
-            chat_id=callback.message.chat.id,
-            message_id=callback.message.message_id,
-            rich_message=InputRichMessage(
-                html=_rh(html),
-                media=[InputRichMessageMedia(id="help", media=InputMediaPhoto(media=BufferedInputFile(png, "help.png")))]
-            ),
-            reply_markup=kb
-        )
+        if file_id:
+            await bot.edit_message_text(
+                chat_id=chat_id,
+                message_id=msg_id,
+                rich_message=InputRichMessage(
+                    html=_rh(html),
+                    media=[InputRichMessageMedia(id="help", media=InputMediaPhoto(media=file_id))]
+                ),
+                reply_markup=kb
+            )
+        else:
+            # Fallback: send fresh if cache miss
+            png = await render_help_card(
+                total_users=total_users, new_24h=new_24h, total_tasks=done, tasks_24h=done_24,
+                total_earned_usd=earned, earned_24h_usd=earned_24,
+                total_withdrawn_usd=total_wd, withdrawn_24h_usd=wd_24h,
+                ucur=ucur, avatar_bytes=avatar_bytes, full_name=full_name, username=username
+            )
+            await bot.edit_message_text(
+                chat_id=chat_id,
+                message_id=msg_id,
+                rich_message=InputRichMessage(
+                    html=_rh(html),
+                    media=[InputRichMessageMedia(id="help", media=InputMediaPhoto(media=BufferedInputFile(png, "help.png")))]
+                ),
+                reply_markup=kb
+            )
     except Exception as e:
         print(f"help edit failed: {e}")
         pass
