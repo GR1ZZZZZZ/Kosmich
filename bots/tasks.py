@@ -2720,7 +2720,7 @@ async def _task_pool(uid: int, chat_id: int) -> list:
     for sp in sps:
         if sp.url in credited or sp.url in seen:
             continue
-        if sp.url in {i["curl"] for i in items} or sp.url in {c[0].url for c in cands}:
+        if sp.url in {i["curl"] for i in items} or sp.url in {c.url for c in cands}:
             continue
         cands.append(sp)
 
@@ -3225,12 +3225,12 @@ async def render_withdraw_card(ucur: str, tpl_key: str,
 
 
 async def _wd_screen_tpl(ucur: str):
-    """Шаблон экрана вывода: локальный wd_screen_{ucur}.jpg или file_id."""
+    """Шаблон экрана вывода: локальный wd_{ucur}.jpg или file_id."""
     if ucur in _WD_SCREEN_TPL:
         return _WD_SCREEN_TPL[ucur]
-    local = ASSETS_DIR / f"wd_screen_{ucur}.jpg"
+    local = ASSETS_DIR / f"wd_{ucur}.jpg"
     fid = WD_SCREEN_FID.get(ucur, "")
-    img = await _load_bg_with_fallback(f"wd_screen_{ucur}", fid) if (local.exists() or fid) else None
+    img = await _load_bg_with_fallback(f"wd_{ucur}", fid) if (local.exists() or fid) else None
     _WD_SCREEN_TPL[ucur] = img
     return img
 
@@ -6060,6 +6060,7 @@ async def admin_sponsors(callback: CallbackQuery):
     from sponsors_core import db as sdb
     adapters = all_adapters()
     integration = sponsor_integration  # global instance — startup() already populated _adapters (proxy + per-bot keys)
+    usd_rub = await _get_usd_rub_rate()
     pool = await pool_metrics("tasks")
     by_source = pool["by_source"]
 
@@ -6143,18 +6144,26 @@ async def admin_sponsors(callback: CallbackQuery):
                 elif source in ("tgrass", "trafsly", "botohub"):
                     earned_rub = float(stats.get("total_earned", stats.get("total_earned_rub", 0)) or earned_rub)
                 elif source == "traffy":
-                    earned_usd_val = float(stats.get("total_earned_usd", 0) or 0)
-                    earned_rub = earned_usd_val if earned_usd_val else float(stats.get("total_earned_rub", 0) or earned_rub)
+                    earned_usd = float(stats.get("total_earned_usd", 0) or 0)
+                    earned_rub = float(stats.get("total_earned_rub", 0) or 0)
                 elif source == "linkni":
                     subs_api = stats.get("total_subs", 0)
-                    earned_usd_val = float(stats.get("total_earned_usd", 0) or 0)
-                    earned_rub = earned_usd_val if earned_usd_val else float(stats.get("total_earned_rub", 0) or earned_rub)
+                    earned_usd = float(stats.get("total_earned_usd", 0) or 0)
+                    earned_rub = float(stats.get("total_earned_rub", 0) or 0)
             except Exception as e:
                 api_err = str(e)
 
-        earned_usd = earned_rub / 90.0 if source not in ("traffy", "linkni") else earned_rub
+        # Для traffy/linkni API возвращает earned_usd и earned_rub уже сконвертированные
+        # Для остальных сервисов earned_rub в рублях, переводим в USD для внутреннего учёта
         if source in ("traffy", "linkni"):
-            earned_display = f"${earned_rub:,.2f}"
+            # earned_usd и earned_rub уже правильные из API
+            pass
+        else:
+            # earned_rub в рублях, конвертируем в USD
+            earned_usd = earned_rub / usd_rub if usd_rub else 0.0
+
+        if source in ("traffy", "linkni"):
+            earned_display = f"${earned_usd:,.2f} / {earned_rub:,.2f}₽"
         else:
             earned_display = f"{earned_rub:,.2f}₽"
 

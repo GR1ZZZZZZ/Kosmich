@@ -21,6 +21,8 @@ import os
 import aiosqlite
 import aiohttp
 
+from pathlib import Path
+
 from ..base import BaseAdapter
 from ..models import SubscriptionEvent
 from . import register
@@ -141,6 +143,34 @@ class LinkniAdapter(BaseAdapter):
                 subs += (await cur.fetchone())[0] or 0
         except Exception:
             logger.exception("linkni get_stats count failed (bot=%s)", bot)
+        # Локальная правда бота: вебхуки linkni могут не доходить (нет
+        # sponsor_server), поэтому completions живут в БД бота.
+        # tasks пишет в credits(url LIKE 'linkni://%'), остальные — в
+        # subscription_stats(type='linkni', action='completed').
+        subs_local = 0
+        try:
+            db_env = os.getenv(f"DB_PATH_{bot.upper()}", "")
+            path = Path(db_env) if db_env else Path(f"data/{bot}_users.db")
+            if not path.is_absolute():
+                path = Path(__file__).resolve().parents[2] / path
+            if path.exists():
+                async with aiosqlite.connect(path) as d:
+                    cur = await d.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'")
+                    tables = {r[0] for r in await cur.fetchall()}
+                    if "subscription_stats" in tables:
+                        cur = await d.execute(
+                            "SELECT COUNT(*) FROM subscription_stats "
+                            "WHERE type='linkni' AND action='completed'")
+                        subs_local = (await cur.fetchone())[0] or 0
+                    elif "credits" in tables:
+                        cur = await d.execute(
+                            "SELECT COUNT(*) FROM credits "
+                            "WHERE url LIKE 'linkni://%' AND status != 'clawed'")
+                        subs_local = (await cur.fetchone())[0] or 0
+        except Exception:
+            logger.exception("linkni local stats count failed (bot=%s)", bot)
+        subs = max(subs, subs_local)
         rate = 0.0
         try:
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as sess:
