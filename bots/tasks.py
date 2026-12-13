@@ -103,7 +103,12 @@ WD_PAYOUT_FID = {
     "stars": os.getenv("TASKS_WD_PAYOUT_FID_STARS", ""),
     "cryptobot": os.getenv("TASKS_WD_PAYOUT_FID_CRYPTOBOT", ""),
     "xrocket": os.getenv("TASKS_WD_PAYOUT_FID_XROCKET", ""),
+    "gifts": os.getenv("TASKS_WD_PAYOUT_FID_GIFTS", ""),
     "default": os.getenv("TASKS_WD_PAYOUT_FID_DEFAULT", ""),
+}
+WD_SCREEN_FID = {
+    "stars": os.getenv("TASKS_WD_SCREEN_FID_STARS", ""),
+    "usdt": os.getenv("TASKS_WD_SCREEN_FID_USDT", ""),
 }
 TOP_FID = {
     ("refs", "usdt"): os.getenv("TASKS_TOP_FID_REFS_USDT", ""),
@@ -2751,7 +2756,7 @@ async def task_close(callback: CallbackQuery):
 
 # ---------- withdraw ----------
 
-_WD_TPL = {"stars": ASSETS_DIR / "wd_stars.jpg", "usdt": ASSETS_DIR / "wd_usdt.jpg"}
+_WD_SCREEN_TPL = {}
 _WD_LOGO_TPL = {"stars": ASSETS_DIR / "wd_logo_stars.png",
                 "usdt": ASSETS_DIR / "wd_logo_usdt.png"}
 # координаты в пространстве исходника 1280x679, anchor="ls"
@@ -2764,6 +2769,8 @@ _WD_CARD_TPL = {
     "stars": "AgACAgIAAxkBAAICN2saY6tRDl4mZoqzBbX4R5XdOtibAAKiHWsbMAPQSCx7PGUHVqlTAQADAgADeQADPQQ",
     "gifts": "AgACAgIAAxkBAAIClWsafBm12bktLC6MxRmlAThZNmJ1AAJMHmsbMAPQSNbs3Tm7bjRqAQADAgADeQADPQQ",
 }
+for _pk in ("stars", "cryptobot", "xrocket", "gifts"):
+    WD_PAYOUT_FID[_pk] = WD_PAYOUT_FID.get(_pk) or _WD_CARD_TPL[_pk]
 _WD_CARD_REF = (1670, 942)
 _WD_CARD_POS = {
     "amount": (340, 175, 565, 115),
@@ -3022,11 +3029,22 @@ async def render_withdraw_card(ucur: str, tpl_key: str,
     return buf.getvalue()
 
 
-def render_wd_bg(ucur: str, balance_usd: float, hold_usd: float, withdrawn_usd: float) -> bytes | None:
-    tpl = _WD_TPL.get(ucur)
-    if not tpl.exists():
+async def _wd_screen_tpl(ucur: str):
+    """Шаблон экрана вывода: локальный wd_screen_{ucur}.jpg или file_id."""
+    if ucur in _WD_SCREEN_TPL:
+        return _WD_SCREEN_TPL[ucur]
+    local = ASSETS_DIR / f"wd_screen_{ucur}.jpg"
+    fid = WD_SCREEN_FID.get(ucur, "")
+    img = await _load_bg_with_fallback(f"wd_screen_{ucur}", fid) if (local.exists() or fid) else None
+    _WD_SCREEN_TPL[ucur] = img
+    return img
+
+
+async def render_wd_bg(ucur: str, balance_usd: float, hold_usd: float, withdrawn_usd: float) -> bytes | None:
+    tpl = await _wd_screen_tpl(ucur)
+    if tpl is None:
         return None
-    img = Image.open(tpl).convert("RGB")
+    img = tpl.convert("RGB")
     sx, sy = img.width / _WD_REF[0], img.height / _WD_REF[1]
     draw = ImageDraw.Draw(img)
     vals = {"balance": balance_usd, "hold": hold_usd, "withdrawn": withdrawn_usd}
@@ -3116,7 +3134,7 @@ async def send_wd_screen(callback: CallbackQuery):
     ucur = user.get("currency") or "usdt"
     balance, hold = _avail(user), _held(user)
     withdrawn = await user_paid_usd(uid)
-    png = render_wd_bg(ucur, balance, hold, withdrawn)
+    png = await render_wd_bg(ucur, balance, hold, withdrawn)
     kb = _wd_method_kb(ucur)
     chat_id = callback.message.chat.id
     await _del_main(chat_id, uid)

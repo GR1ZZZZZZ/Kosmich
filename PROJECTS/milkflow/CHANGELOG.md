@@ -60,3 +60,8 @@
 - feat(sponsors): shared detect.check_links in core; miner/hearts detect_sponsor_violations use it; krug gains sponsor_verify_loop (was missing entirely — botohub/missed-webhook unsubscribes never penalized)
 
 - fix(stats): unique_users now UNION of subscription_events + user_subscriptions (was undercounting — registry-only)
+
+**2026-12-13: tasks — withdraw screen file_id templates + payout fid fix**
+- Withdraw screen (`send_wd_screen`/`render_wd_bg`) now loads template via `_wd_screen_tpl` → local `wd_screen_{ucur}.jpg` or `TASKS_WD_SCREEN_FID_{STARS,USDT}` env file_id (was: stale local `wd_usdt.jpg`/`wd_stars.jpg` — wd_stars.jpg was actually the payout-channel image, wrong picture for stars withdraw)
+- `WD_PAYOUT_FID` now falls back to `_WD_CARD_TPL` file_ids (stars/cryptobot/xrocket/gifts) — payout success photo + channel post now actually send a photo (env vars were empty)
+- `.env`: added empty `TASKS_WD_SCREEN_FID_STARS`/`TASKS_WD_SCREEN_FID_USDT` — need real file_ids from user
