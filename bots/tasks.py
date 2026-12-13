@@ -1621,7 +1621,7 @@ async def notif_close(callback: CallbackQuery):
         await callback.message.delete()
     except Exception:
         pass
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.message(Command("test_piggy_win"))
@@ -1669,7 +1669,7 @@ async def cmd_test_piggy_win(message: Message):
 async def set_currency_callback(callback: CallbackQuery):
     user_id = callback.from_user.id
     ucur = "usdt" if callback.data == "set_currency_usdt" else "stars"
-    await callback.answer()
+    _answer_soon(callback)
     async with connect_db() as db:
         cur = await db.execute(
             "SELECT currency, referrer_id FROM users WHERE user_id = ?", (user_id,))
@@ -1889,7 +1889,7 @@ async def help_screen(callback: CallbackQuery):
     except Exception as e:
         print(f"help edit failed: {e}")
     _tick("help.edit", _t0)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 
@@ -1932,9 +1932,18 @@ async def toggle_notifications(callback: CallbackQuery):
 
 
 
+def _answer_soon(callback) -> None:
+    async def _a():
+        try:
+            await callback.answer()
+        except Exception:
+            pass
+    asyncio.ensure_future(_a())
+
+
 @dp.callback_query(F.data == "back")
 async def back_to_card(callback: CallbackQuery):
-    await callback.answer()
+    _answer_soon(callback)
 
     user = await get_user(callback.from_user.id)
     if not user:
@@ -2139,7 +2148,7 @@ async def ref_screen(callback: CallbackQuery):
         if invite:
             plain += f"\n\nПригласить: {invite}"
         await callback.message.answer(plain, reply_markup=kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data == "ref_transfer")
@@ -2214,7 +2223,7 @@ async def profile_screen(callback: CallbackQuery):
     else:
         await _edit_or_resend(callback, html, kb)
     _tick("profile.edit", _t0)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 _TOP_PERIODS = {"d": 86400, "w": 604800, "m": 2592000, "a": None}
@@ -2477,7 +2486,7 @@ async def _render_top(callback: CallbackQuery, section: str, period: str = "a"):
         await _edit_rich_photo(
             callback, f'<img src="tg://photo?id=topcard"/>{html}',
             png, "topcard", kb, _plain(html))
-        await callback.answer()
+        _answer_soon(callback)
         return
     try:
         await bot.edit_message_text(
@@ -2486,7 +2495,7 @@ async def _render_top(callback: CallbackQuery, section: str, period: str = "a"):
             rich_message=InputRichMessage(html=_rh(html)), reply_markup=kb)
     except Exception:
         await callback.message.answer(_plain(html), reply_markup=kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data.startswith("top"))
@@ -2703,7 +2712,7 @@ async def task_skip(callback: CallbackQuery):
     # Пропускаем только текущее задание, остальная очередь на месте
     st["pos"] += 1
     await _render_task(callback, uid, chat_id)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data == "t_check")
@@ -2781,7 +2790,7 @@ async def piggy_winners(callback: CallbackQuery):
 
 @dp.callback_query(F.data == "piggy_wn_info")
 async def piggy_wn_info(callback: CallbackQuery):
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data.startswith("piggy_wn_"))
@@ -2804,7 +2813,7 @@ async def task_close(callback: CallbackQuery):
     user = await get_user(uid)
     if user:
         await send_main_card(callback.message.chat.id, user)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 # ---------- withdraw ----------
@@ -3203,7 +3212,7 @@ async def send_wd_screen(callback: CallbackQuery, do_answer: bool = True):
             sent = await bot.send_message(chat_id, _plain(text), reply_markup=kb)
         await _set_main(uid, sent.message_id)
         if do_answer:
-            await callback.answer()
+            _answer_soon(callback)
         return
     html = (
         '<img src="tg://photo?id=wd"/>\n'
@@ -3213,7 +3222,7 @@ async def send_wd_screen(callback: CallbackQuery, do_answer: bool = True):
     sent = await _send_rich_photo(chat_id, html, png, "wd.png", "wd", kb)
     await _set_main(uid, sent.message_id)
     if do_answer:
-        await callback.answer()
+        _answer_soon(callback)
 
 
 @dp.callback_query(F.data == "withdraw")
@@ -3268,7 +3277,7 @@ async def wd_method(callback: CallbackQuery, state: FSMContext):
         await state.update_data(wd_menu_msg=sent.message_id, wd_method=method)
         await state.set_state(WDStates.amount_usdt)
     await _set_main(uid, sent.message_id)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data == "wd_gifts")
@@ -3305,7 +3314,7 @@ async def wd_gifts(callback: CallbackQuery, state: FSMContext):
 
     sent = await callback.message.answer(text, parse_mode="HTML", reply_markup=kb)
     await _set_main(uid, sent.message_id)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data.in_({"heart", "gift", "bottle"}))
@@ -3359,7 +3368,7 @@ async def gift_extra(callback: CallbackQuery, state: FSMContext):
         await callback.message.edit_text(text, parse_mode="HTML", reply_markup=kb)
     except Exception:
         await callback.message.answer(text, parse_mode="HTML", reply_markup=kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data.startswith("gift_select_"))
@@ -3405,7 +3414,7 @@ async def gift_select(callback: CallbackQuery, state: FSMContext):
         await callback.message.edit_text(text, parse_mode="HTML", reply_markup=kb)
     except Exception:
         await callback.message.answer(text, parse_mode="HTML", reply_markup=kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data.startswith("gift_buy_"))
@@ -4863,7 +4872,7 @@ async def _render_piggy(callback: CallbackQuery):
         html = (f"<h1>{EMOJI['piggy']} Копилка</h1>\n"
                 "<b>Сейчас копилка не проводится — загляните в следующем месяце.</b>")
         await _rich_edit(callback, html, kb)
-        await callback.answer()
+        _answer_soon(callback)
         return
     now = int(time.time())
     pct = (now - ev[4]) / max(1, ev[5] - ev[4]) * 100
@@ -4940,7 +4949,7 @@ async def _render_piggy(callback: CallbackQuery):
             png, "piggy", kb, _plain(body))
     else:
         await _rich_edit(callback, body, kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 async def _render_piggy_winners(callback: CallbackQuery, idx: int = 0):
@@ -4956,7 +4965,7 @@ async def _render_piggy_winners(callback: CallbackQuery, idx: int = 0):
                 "<b>Итоги ещё не подводились.</b>")
         await _rich_edit(callback, html,
                          InlineKeyboardMarkup(inline_keyboard=[kb_back]))
-        await callback.answer()
+        _answer_soon(callback)
         return
     idx %= len(evs)
     ev = evs[idx]
@@ -5044,7 +5053,7 @@ async def _render_piggy_winners(callback: CallbackQuery, idx: int = 0):
         await _rich_edit(callback, html, InlineKeyboardMarkup(inline_keyboard=rows), media)
     else:
         await _rich_edit(callback, html, InlineKeyboardMarkup(inline_keyboard=rows))
-    await callback.answer()
+    _answer_soon(callback)
 
 
 async def _rich_edit(callback: CallbackQuery, html: str, kb, media=None):
@@ -5565,7 +5574,7 @@ async def admin_stats_main(callback: CallbackQuery):
         await callback.answer("Нет доступа", show_alert=True)
         return
     await cmd_stats(callback.message)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data == "admin_users")
@@ -5655,7 +5664,7 @@ async def admin_users(callback: CallbackQuery):
     ])
     
     await _rich_edit(callback, html, kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data == "admin_refs")
@@ -5758,7 +5767,7 @@ async def admin_refs(callback: CallbackQuery):
     ])
     
     await _rich_edit(callback, html, kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data == "admin_sponsors")
@@ -5875,7 +5884,7 @@ async def admin_sponsors(callback: CallbackQuery):
     ])
     
     await _rich_edit(callback, html, kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data == "admin_tasks")
@@ -5898,7 +5907,7 @@ async def admin_tasks(callback: CallbackQuery):
     ])
     
     await _rich_edit(callback, html, kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data == "admin_piggy")
@@ -6002,7 +6011,7 @@ async def admin_piggy(callback: CallbackQuery):
     ])
     
     await _rich_edit(callback, html, kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data == "admin_tops")
@@ -6091,7 +6100,7 @@ async def admin_tops(callback: CallbackQuery):
     ])
     
     await _rich_edit(callback, html, kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data.startswith("admin_audit_"))
@@ -6211,7 +6220,7 @@ async def admin_audit(callback: CallbackQuery):
     ])
     
     await _rich_edit(callback, html, kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data == "admin_moderation")
@@ -6238,7 +6247,7 @@ async def admin_moderation(callback: CallbackQuery):
     ])
     
     await _rich_edit(callback, html, kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data == "admin_check_user")
@@ -6257,7 +6266,7 @@ async def admin_check_user(callback: CallbackQuery, state: FSMContext):
         [InlineKeyboardButton(text="Отмена", callback_data="admin_moderation", icon_custom_emoji_id="5346162259682960806")],
     ])
     await _rich_edit(callback, html, kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.message(StateFilter("admin_check_user_id"))
@@ -6358,7 +6367,7 @@ async def admin_checks(callback: CallbackQuery):
     ])
     
     await _rich_edit(callback, html, kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.callback_query(F.data == "admin_ban")
@@ -6377,7 +6386,7 @@ async def admin_ban(callback: CallbackQuery, state: FSMContext):
         [InlineKeyboardButton(text="Отмена", callback_data="admin_moderation", icon_custom_emoji_id="5346162259682960806")],
     ])
     await _rich_edit(callback, html, kb)
-    await callback.answer()
+    _answer_soon(callback)
 
 
 @dp.message(StateFilter("admin_ban_id"))
