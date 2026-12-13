@@ -2580,22 +2580,39 @@ async def _credited_task_urls(uid: int) -> set:
         return {r[0] for r in await cur.fetchall()}
 
 
-async def _task_pool(uid: int, chat_id: int) -> list:
-    """Пул спонсоров юзера: адаптеры по цене desc + linkni всегда последним. Лимит 10."""
-    credited = await _credited_task_urls(uid)
-    seen = (_TASK_Q.get(uid) or {}).get("seen") or set()
-    items = []
+_SPONSORS_CACHE = {}
+_SPONSORS_TTL = 120
+
+
+async def _sponsors_for_user(uid: int, chat_id: int):
+    ent = _SPONSORS_CACHE.get(uid)
+    if ent and time.time() - ent[0] < _SPONSORS_TTL:
+        return ent[1]
     try:
         sps = await sponsor_integration.get_sponsors_for_user(
             uid, chat_id, limit=10, surface="tasks")
     except Exception as e:
         print(f"tasks pool failed uid={uid}: {e}")
-        sps = []
+        sps = ent[1] if ent else []
+    _SPONSORS_CACHE[uid] = (time.time(), sps)
+    return sps
+
+
+async def _task_pool(uid: int, chat_id: int) -> list:
+    """Пул спонсоров юзера: адаптеры по цене desc + linkni всегда последним. Лимит 10."""
+    credited = await _credited_task_urls(uid)
+    seen = (_TASK_Q.get(uid) or {}).get("seen") or set()
+    items = []
+    sps = await _sponsors_for_user(uid, chat_id)
+    cands = []
     for sp in sps:
         if sp.url in credited or sp.url in seen:
             continue
-        if sp.url in {i["curl"] for i in items}:
+        if sp.url in {i["curl"] for i in items} or sp.url in {c[0].url for c in cands}:
             continue
+        cands.append(sp)
+
+    async def _mkitem(sp):
         kind = await _task_kind(sp)
         try:
             price = await _sponsor_price_usd(
@@ -2603,10 +2620,13 @@ async def _task_pool(uid: int, chat_id: int) -> list:
                 getattr(sp, "ext_id", "") or "", kind)
         except Exception:
             price = 0.0
-        items.append({"source": sp.source, "curl": sp.url, "url": sp.url,
-                      "ext": getattr(sp, "ext_id", "") or "",
-                      "title": sp.title or "", "kind": kind,
-                      "price": price, "share": price * pricing.USER_SHARE})
+        return {"source": sp.source, "curl": sp.url, "url": sp.url,
+                "ext": getattr(sp, "ext_id", "") or "",
+                "title": sp.title or "", "kind": kind,
+                "price": price, "share": price * pricing.USER_SHARE}
+
+    items = await asyncio.gather(*(_mkitem(sp) for sp in cands[:10]))
+    items = [i for i in items if i]
     items.sort(key=lambda i: -i["price"])
     # linkni всегда в хвосте, даже если пул пуст или linkni уже был
     try:
