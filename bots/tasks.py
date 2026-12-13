@@ -5535,8 +5535,8 @@ WD_METHOD_NAMES = {
 }
 
 
-async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
-    """Собирает HTML и клавиатуру главного админ-дашборда."""
+async def _money_stats() -> dict:
+    """Все метрики для админ-дашборда и финансов."""
     usd_rub = await _get_usd_rub_rate()
     now = int(time.time())
     day_ago = now - 86400
@@ -5614,6 +5614,7 @@ async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
     # (subscription_events покрывает и отписавшихся, в отличие от user_subscriptions).
     revenue_usd = 0.0
     rev_by_src: dict[str, float] = {}
+    total_subs = 0
     try:
         from sponsors_core import db as sdb
         async with aiosqlite.connect(sdb.DB_PATH) as sdb_conn:
@@ -5634,6 +5635,10 @@ async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
                         rev_by_src[src] = rev_by_src.get(src, 0.0) + usd
                     except Exception:
                         pass
+            cur = await sdb_conn.execute(
+                "SELECT COUNT(*) FROM subscription_events "
+                "WHERE bot_name='tasks' AND action='subscribed'")
+            total_subs = (await cur.fetchone())[0] or 0
     except Exception as e:
         print(f"owner revenue calc failed: {e}")
 
@@ -5642,6 +5647,71 @@ async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
     # без вывода юзеры оставляют деньги владельцу.
     profit_usd = revenue_usd - total_withdrawn_usd - pending_wd_usd
     profit_rub = profit_usd * usd_rub
+
+    return {
+        "usd_rub": usd_rub, "now": now,
+        "total_users": total_users, "total_subs": total_subs,
+        "users_earned_usd": users_earned_usd,
+        "total_withdrawn_usd": total_withdrawn_usd,
+        "pending_wd_usd": pending_wd_usd, "pending_wd_cnt": pending_wd_cnt,
+        "revenue_usd": revenue_usd, "rev_by_src": rev_by_src,
+        "task_earned": task_earned, "ref_earned": ref_earned,
+        "piggy_earned": piggy_earned, "wd_by_method": wd_by_method,
+        "profit_usd": profit_usd, "profit_rub": profit_rub,
+    }
+
+
+def _dash_header(s: dict) -> str:
+    return (
+        '<img src="tg://photo?id=adm"/><br>'
+        f'<h1>{EMOJI["chart"]} FLOWLY Admin Dashboard</h1><br>'
+        f'<blockquote>{EMOJI["note"]} <b>Курс:</b> 1$ = {s["usd_rub"]:.2f}₽ | {EMOJI["clock"]} {time.strftime("%d.%m.%Y %H:%M", time.localtime(s["now"]))}</blockquote><br>'
+    )
+
+
+async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
+    """Главный админ-дашборд — только ключевые метрики."""
+    s = await _money_stats()
+    rows = [
+        _adm_row(f"{EMOJI['user']} Всего пользователей", f"{s['total_users']:,}"),
+        _adm_row(f"{EMOJI['group']} Всего подписок", f"{s['total_subs']:,}"),
+        _adm_row(f"{EMOJI['money']} Заработано юзерами", f"${s['users_earned_usd']:,.2f}"),
+        _adm_row(f"{EMOJI['card']} Выплачено юзерам", f"${s['total_withdrawn_usd']:,.2f}"),
+        _adm_row(f"{EMOJI['growth']} Прибыль админа", f"${s['profit_usd']:,.2f} ({s['profit_rub']:,.0f}₽)"),
+    ]
+    html = _dash_header(s) + f'<table striped compact>' + "".join(rows) + '</table>'
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="Пользователи", callback_data="admin_users", icon_custom_emoji_id="5348085180965888383"),
+            InlineKeyboardButton(text="Рефералка", callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685"),
+        ],
+        [
+            InlineKeyboardButton(text="Спонсоры", callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344"),
+            InlineKeyboardButton(text="Задания", callback_data="admin_tasks", icon_custom_emoji_id="5346207434148980520"),
+        ],
+        [
+            InlineKeyboardButton(text="Финансы", callback_data="admin_finance", icon_custom_emoji_id="5346047231868842344"),
+            InlineKeyboardButton(text="Реклама", callback_data="admin_ads", icon_custom_emoji_id="5348375383316146088"),
+        ],
+        [
+            InlineKeyboardButton(text="Копилка", callback_data="admin_piggy", icon_custom_emoji_id="5345916304085790027"),
+            InlineKeyboardButton(text="Топы", callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088"),
+        ],
+        [
+            InlineKeyboardButton(text="Аудит действий", callback_data="admin_audit_0", icon_custom_emoji_id="5348473175426508545"),
+            InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148"),
+        ],
+        [
+            InlineKeyboardButton(text="Обновить", callback_data="admin_stats_main", icon_custom_emoji_id="5348235921433080508"),
+        ],
+    ])
+    return html, kb
+
+
+async def _admin_finance() -> tuple[str, InlineKeyboardMarkup]:
+    """Детальная финансовая статистика."""
+    s = await _money_stats()
+    rev_by_src = s["rev_by_src"]
 
     rows_revenue = []
     try:
@@ -5655,44 +5725,40 @@ async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
             f"${usd:,.2f}"))
     if not rows_revenue:
         rows_revenue = [_adm_row("Доход от сервисов", "пока нет")]
-    rows_revenue.append(_adm_row(f"{EMOJI['growth']} ИТОГО доход", f"${revenue_usd:,.2f}"))
+    rows_revenue.append(_adm_row(f"{EMOJI['growth']} ИТОГО доход", f"${s['revenue_usd']:,.2f}"))
 
     rows_earnings = [
-        _adm_row(f"{EMOJI['tasks']} Задания", f"${task_earned:,.2f}"),
-        _adm_row(f"{EMOJI['group']} Рефералка", f"${ref_earned:,.2f}"),
-        _adm_row(f"{EMOJI['piggy']} Копилка", f"${piggy_earned:,.2f}"),
-        _adm_row(f"{EMOJI['money']} ИТОГО заработано юзерами", f"${users_earned_usd:,.2f}"),
+        _adm_row(f"{EMOJI['tasks']} Задания", f"${s['task_earned']:,.2f}"),
+        _adm_row(f"{EMOJI['group']} Рефералка", f"${s['ref_earned']:,.2f}"),
+        _adm_row(f"{EMOJI['piggy']} Копилка", f"${s['piggy_earned']:,.2f}"),
+        _adm_row(f"{EMOJI['money']} ИТОГО заработано юзерами", f"${s['users_earned_usd']:,.2f}"),
     ]
 
     rows_wd = [
-        _adm_row(f"{EMOJI['card']} Выплачено (paid)", f"${total_withdrawn_usd:,.2f}"),
-        _adm_row(f"{EMOJI['clock']} В заявках (pending)", f"${pending_wd_usd:,.2f} ({pending_wd_cnt})"),
+        _adm_row(f"{EMOJI['card']} Выплачено (paid)", f"${s['total_withdrawn_usd']:,.2f}"),
+        _adm_row(f"{EMOJI['clock']} В заявках (pending)", f"${s['pending_wd_usd']:,.2f} ({s['pending_wd_cnt']})"),
     ]
     for m in ("stars", "gifts", "cryptobot", "xrocket"):
-        d = wd_by_method.get(m)
+        d = s["wd_by_method"].get(m)
         if not d or not (d["paid_n"] or d["pend_n"]):
             continue
         rows_wd.append(_adm_row(
             f"{EMOJI['money']} {WD_METHOD_NAMES.get(m, m)}",
             f"{d['paid_n']} опл. ${d['paid_usd']:,.2f} | {d['pend_n']} заявок ${d['pend_usd']:,.2f}"))
-    other = {m: d for m, d in wd_by_method.items() if m and m not in WD_METHOD_NAMES}
+    other = {m: d for m, d in s["wd_by_method"].items() if m and m not in WD_METHOD_NAMES}
     for m, d in other.items():
         rows_wd.append(_adm_row(
             f"{EMOJI['money']} {m}",
             f"{d['paid_n']} опл. ${d['paid_usd']:,.2f} | {d['pend_n']} заявок ${d['pend_usd']:,.2f}"))
 
     rows_profit = [
-        _adm_row(f"{EMOJI['briefcase']} Доход от сервисов", f"${revenue_usd:,.2f}"),
-        _adm_row(f"{EMOJI['card']} Выплачено юзерам", f"-${total_withdrawn_usd:,.2f}"),
-        _adm_row(f"{EMOJI['clock']} В заявках на вывод", f"-${pending_wd_usd:,.2f}"),
-        _adm_row(f"{EMOJI['growth']} Прибыль (доход − выплаты)", f"${profit_usd:,.2f} ({profit_rub:,.0f}₽)"),
+        _adm_row(f"{EMOJI['briefcase']} Доход от сервисов", f"${s['revenue_usd']:,.2f}"),
+        _adm_row(f"{EMOJI['card']} Выплачено юзерам", f"-${s['total_withdrawn_usd']:,.2f}"),
+        _adm_row(f"{EMOJI['clock']} В заявках на вывод", f"-${s['pending_wd_usd']:,.2f}"),
+        _adm_row(f"{EMOJI['growth']} Прибыль (доход − выплаты)", f"${s['profit_usd']:,.2f} ({s['profit_rub']:,.0f}₽)"),
     ]
 
-    html = (
-        '<img src="tg://photo?id=adm"/><br>'
-        f'<h1>{EMOJI["chart"]} FLOWLY Admin Dashboard</h1><br>'
-        f'<blockquote>{EMOJI["note"]} <b>Курс:</b> 1$ = {usd_rub:.2f}₽ | {EMOJI["clock"]} {time.strftime("%d.%m.%Y %H:%M", time.localtime(now))}</blockquote><br>'
-
+    html = _dash_header(s) + (
         f'{EMOJI["money"]} <b>Откуда деньги (спонсоры)</b>'
         f'<table striped compact>' + "".join(rows_revenue) + '</table><br>'
 
@@ -5705,27 +5771,8 @@ async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
         f'{EMOJI["growth"]} <b>Прибыль владельца</b>'
         f'<table striped compact>' + "".join(rows_profit) + '</table>'
     )
-
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [
-            InlineKeyboardButton(text="Пользователи", callback_data="admin_users", icon_custom_emoji_id="5348085180965888383"),
-            InlineKeyboardButton(text="Рефералка", callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685"),
-        ],
-        [
-            InlineKeyboardButton(text="Спонсоры", callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344"),
-            InlineKeyboardButton(text="Задания", callback_data="admin_tasks", icon_custom_emoji_id="5346207434148980520"),
-        ],
-        [
-            InlineKeyboardButton(text="Копилка", callback_data="admin_piggy", icon_custom_emoji_id="5345916304085790027"),
-            InlineKeyboardButton(text="Топы", callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088"),
-        ],
-        [
-            InlineKeyboardButton(text="Аудит действий", callback_data="admin_audit_0", icon_custom_emoji_id="5348473175426508545"),
-            InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148"),
-        ],
-        [
-            InlineKeyboardButton(text="Обновить", callback_data="admin_stats_main", icon_custom_emoji_id="5348235921433080508"),
-        ],
+        [InlineKeyboardButton(text="Назад", callback_data="admin_stats_main", icon_custom_emoji_id="5346005218498749366")],
     ])
     return html, kb
 
@@ -5756,6 +5803,40 @@ async def admin_stats_main(callback: CallbackQuery):
     await _rich_edit(
         callback, html, kb,
         media=[InputRichMessageMedia(id="adm", media=InputMediaPhoto(media=HELP_PHOTO_FID))])
+    _answer_soon(callback)
+
+
+@dp.callback_query(F.data == "admin_finance")
+async def admin_finance(callback: CallbackQuery):
+    """Раздел Финансы - детальная денежная статистика."""
+    if callback.from_user.id != ADMIN_ID:
+        await callback.answer("Нет доступа", show_alert=True)
+        return
+    html, kb = await _admin_finance()
+    from aiogram.types import InputRichMessageMedia, InputMediaPhoto
+    await _rich_edit(
+        callback, html, kb,
+        media=[InputRichMessageMedia(id="adm", media=InputMediaPhoto(media=HELP_PHOTO_FID))])
+    _answer_soon(callback)
+
+
+@dp.callback_query(F.data == "admin_ads")
+async def admin_ads(callback: CallbackQuery):
+    """Раздел Реклама - заглушка."""
+    if callback.from_user.id != ADMIN_ID:
+        await callback.answer("Нет доступа", show_alert=True)
+        return
+    html = (
+        f'<h1>{EMOJI["megaphone"]} Реклама</h1><br>'
+        f'<blockquote>{EMOJI["info"]} <b>В разработке</b></blockquote><br>'
+        f'<b>Здесь будет покупка рекламы и размещение объявлений,</b><br>'
+        f'<b>в том числе через мини-апп.</b><br><br>'
+        f'{EMOJI["clock"]} <i>Ожидайте обновлений...</i>'
+    )
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Назад", callback_data="admin_stats_main", icon_custom_emoji_id="5346005218498749366")],
+    ])
+    await _rich_edit(callback, html, kb)
     _answer_soon(callback)
 
 

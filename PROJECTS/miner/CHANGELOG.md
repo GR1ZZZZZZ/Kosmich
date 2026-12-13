@@ -1,5 +1,7 @@
 # Miner Project Change Log
 
+- Admin overview slimmed to key metrics: users(+24h), mining stats (active miners, activations, mined stars), user earnings, payouts, sponsor earnings, admin profit, total subscriptions. Added "Реклама" stub button + admin_ads handler in both admin menus.
+
 **2026-12-06: admin stats — deltas removed**
 1. `_adm_d()` returns "" — all `(+N)` delta suffixes in admin table titles/rows removed; clean stats only.
 

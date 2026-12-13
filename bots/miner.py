@@ -316,9 +316,6 @@ def connect_db(path=None):
     return _SafeDB(path or get_db_path())
 
 
-
-
-
 PHOTO_WITHDRAW = "AgACAgIAAxkBAAJqAWp36HBHvC0omOCwGktO3NIT8FnjAAKQG2sbYSnAS8hNFphv4-mrAQADAgADeQADPQQ"
 
 EMOJI = {
@@ -8962,7 +8959,8 @@ async def admin_command(message: Message):
         InlineKeyboardButton(text="Топы", callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
-        InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148")
+        InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148"),
+        InlineKeyboardButton(text="Реклама", callback_data="admin_ads", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(InlineKeyboardButton(text="Закрыть", callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
@@ -9060,7 +9058,8 @@ async def admin_stats_menu_callback(callback_query: CallbackQuery):
         InlineKeyboardButton(text="Топы", callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
-        InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148")
+        InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148"),
+        InlineKeyboardButton(text="Реклама", callback_data="admin_ads", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(InlineKeyboardButton(text="Закрыть", callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
@@ -9095,258 +9094,88 @@ async def admin_overview_callback(callback_query: CallbackQuery):
     if callback_query.from_user.id != ADMIN_ID:
         await callback_query.answer("Нет доступа", show_alert=True)
         return
-    
+
     await callback_query.answer()
-    
+
     total_users_delta, _ = await get_delta("total_users", 1)
-    new_day_delta, _ = await get_delta("new_day", 1)
-    with_ref_delta, _ = await get_delta("with_ref", 1)
-    users_with_tasks_delta, _ = await get_delta("users_with_tasks", 1)
-    replenishment_delta, _ = await get_delta("replenishment", 1)
-    withdrawal_delta, _ = await get_delta("withdrawal", 1)
-    gifts_cost_delta, _ = await get_delta("gifts_cost", 1)
-    top_rewards_delta, _ = await get_delta("top_rewards", 1)
     mined_delta, _ = await get_delta("mined", 1)
-    miner_activations_delta, _ = await get_delta("miner_activations", 1)
-    active_miners_delta, _ = await get_delta("active_miners", 1)
-    x2_activations_delta, _ = await get_delta("x2_activations", 1)
-    x2_users_delta, _ = await get_delta("x2_users", 1)
-    profile_active_delta, _ = await get_delta("profile_active", 1)
-    profile_received_delta, _ = await get_delta("profile_received", 1)
-    profile_removed_delta, _ = await get_delta("profile_removed", 1)
-    profile_returned_delta, _ = await get_delta("profile_returned", 1)
-    promo_activations_delta, _ = await get_delta("promo_activations", 1)
-    promo_users_delta, _ = await get_delta("promo_users", 1)
-    promo_stars_delta, _ = await get_delta("promo_stars", 1)
-    promo_mining_delta, _ = await get_delta("promo_mining", 1)
-    pf_total_delta, _ = await get_delta("pf_total", 1)
-    pf_active_delta, _ = await get_delta("pf_active", 1)
-    pf_completed_delta, _ = await get_delta("pf_completed", 1)
-    pf_not_counted_delta, _ = await get_delta("pf_not_counted", 1)
-    pf_unsub_delta, _ = await get_delta("pf_unsub", 1)
-    pf_returned_delta, _ = await get_delta("pf_returned", 1)
-    pf_unsub_free_delta, _ = await get_delta("pf_unsub_free", 1)
-    pf_active_not_counted_delta, _ = await get_delta("pf_active_not_counted", 1)
-    own_total_delta, _ = await get_delta("own_total", 1)
-    own_views_delta, _ = await get_delta("own_views_issued", 1)
-    own_unique_delta, _ = await get_delta("own_unique", 1)
-    own_unsub_delta, _ = await get_delta("own_unsub", 1)
-    
+
     async with connect_db() as db:
         cursor = await db.execute("SELECT COUNT(*) FROM users")
         total_users = (await cursor.fetchone())[0] or 0
-        
+
         cursor = await db.execute("SELECT COUNT(*) FROM users WHERE datetime(registration_date) >= datetime('now','-1 day')")
         new_day = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE datetime(registration_date) >= datetime('now','-30 day')")
-        new_month = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE referrer_id IS NOT NULL")
-        with_ref = (await cursor.fetchone())[0] or 0
-        
-        without_ref = total_users - with_ref
-        ref_percent = (with_ref / total_users * 100) if total_users else 0
-        
-        cursor = await db.execute("SELECT COUNT(DISTINCT user_id) FROM subscription_stats WHERE (type='piarflow' AND action='completed') OR (type='own' AND action IN ('subscribed', 'issued'))")
-        users_with_tasks = (await cursor.fetchone())[0] or 0
 
-        cursor = await db.execute("SELECT COALESCE(SUM(referals),0) FROM users")
-        total_referrals = (await cursor.fetchone())[0] or 0
-        
-        # Finances
-        cursor = await db.execute("SELECT COALESCE(SUM(total_replenishment),0) FROM users")
-        replenishment = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COALESCE(SUM(withdrawal),0) FROM users")
-        withdrawal = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COALESCE(SUM(total_gifts_cost),0) FROM users")
-        gifts_cost = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COALESCE(SUM(stars), 0) FROM top_rewards_log")
-        top_rewards = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COALESCE(SUM(mined_stars),0) FROM mining_history")
-        mined = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COALESCE(SUM(miner_activations),0) FROM users")
-        miner_activations = (await cursor.fetchone())[0] or 0
-        
         cursor = await db.execute("SELECT COUNT(*) FROM users WHERE is_active = 1")
         active_miners = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COALESCE(SUM(x2_activations),0) FROM users")
-        x2_activations = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE x2_activations > 0")
-        x2_users = (await cursor.fetchone())[0] or 0
-        
-        # Profile bonus
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE profile_bonus_active = 1")
-        profile_active = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE last_profile_bonus > 0")
-        profile_received = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE profile_bonus_active = 0 AND last_profile_bonus > 0")
-        profile_removed = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE profile_bonus_returned = 1")
-        profile_returned = (await cursor.fetchone())[0] or 0
-        
-        # Promo codes
-        cursor = await db.execute("SELECT COUNT(*) FROM used_promo_codes")
-        promo_activations = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(DISTINCT user_id) FROM used_promo_codes")
-        promo_users = (await cursor.fetchone())[0] or 0
-        
+
+        cursor = await db.execute("SELECT COALESCE(SUM(miner_activations),0) FROM users")
+        miner_activations = (await cursor.fetchone())[0] or 0
+
+        cursor = await db.execute("SELECT COALESCE(SUM(mined_stars),0) FROM mining_history")
+        mined = (await cursor.fetchone())[0] or 0
+
+        cursor = await db.execute("SELECT COALESCE(SUM(total_gifts_cost),0) FROM users")
+        gifts_cost = (await cursor.fetchone())[0] or 0
+
+        cursor = await db.execute("SELECT COALESCE(SUM(withdrawal),0) FROM users")
+        withdrawal = (await cursor.fetchone())[0] or 0
+
         cursor = await db.execute("SELECT COALESCE(SUM(pc.amount),0) FROM used_promo_codes upc JOIN promo_codes pc ON pc.code = upc.code WHERE pc.type = 'stars'")
         promo_stars = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COALESCE(SUM(amount),0) FROM promo_codes WHERE type = 'mining' AND activations > 0")
-        promo_mining = (await cursor.fetchone())[0] or 0
-        
-        # Спонсоры: единый слой метрик sponsors_core.stats
-        pfm = await piarflow_metrics(sponsor_integration)
-        lm = await local_metrics(db)
-        om = await own_core.own_metrics("miner")
-        own_total, own_views_issued, own_unique = om["subs"], lm["own_issued"], om["unique"]
-        pf_sold_subs, pf_completed = pfm["sold_subs"], pfm["counted"]
-        pf_views_issued, pf_unique = lm["pf_issued"], lm["pf_unique"]
-        pf_earned, pf_available = pfm["earned"], pfm["available"]
-        piarflow_bot = {"earned": pfm["earned"]}
 
-        cursor = await db.execute("SELECT COUNT(*) FROM subscription_stats WHERE type='piarflow' AND action IN ('subscribed', 'issued') AND date(created_at) = date('now')")
-        pf_subs_24h = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM subscription_stats WHERE type='own' AND action='unsubscribed'")
-        own_unsub = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM subscription_stats WHERE type='own' AND action='returned'")
-        own_returned = (await cursor.fetchone())[0] or 0
-    
-    # Health indicators
-    referral_conversion = (total_referrals / with_ref * 100) if with_ref > 0 else 0
-    ref_health = await get_health_indicator("referral_conversion", referral_conversion)
-    
-    # Build sections
-    sec_users = fmt_section('👥 Пользователи', str(total_users_delta), [
-        fmt_row('Всего', f'{total_users:,}', str(total_users_delta)),
-        fmt_row('За 24ч', f'{new_day:,}', str(new_day_delta)),
-        fmt_row('За 30 дн', f'{new_month:,}'),
-        fmt_row('По рефке', f'{with_ref:,}', str(with_ref_delta)),
-        fmt_row('Без рефки', f'{without_ref:,}'),
-        fmt_row('Конверсия', f'{ref_percent:.1f}%'),
-        fmt_row('Выполнили задание', f'{users_with_tasks:,}', str(users_with_tasks_delta)),
-        fmt_row('Всего рефералов', f'{total_referrals:,}'),
-    ])
-    
-# Add sponsor earnings (all services) to total_earnings
+    users_earned = mined + gifts_cost + promo_stars
+
     from sponsors_core.stats import sponsors_earned
     _earned_map = await sponsors_earned(sponsor_integration, "miner")
     sponsor_earned = sum(_earned_map.values())
-    net_profit = sponsor_earned - withdrawal
 
-    sec_finance = fmt_section('💰 Финансы', '', [
-        fmt_row('Заработано', f'{sponsor_earned:,.2f}₽'),
-        fmt_row('Выведено', f'{withdrawal:,} {EMOJI["stars"]}', str(withdrawal_delta)),
-        fmt_row('Чистая прибыль', f'{net_profit:,.2f}₽'),
-    ])
-    
-    sec_miner = fmt_section(f'{EMOJI["miner"]} МАЙНЕР', str(active_miners_delta + miner_activations_delta), [
-        fmt_row('Активно', f'{active_miners:,}', str(active_miners_delta)),
-        fmt_row('Всего запусков', f'{miner_activations:,}', str(miner_activations_delta)),
-        fmt_row('Заработано', f'{mined:.4f} {EMOJI["stars"]}', str(mined_delta)),
-    ])
-    
-    sec_x2 = fmt_section(f'{EMOJI["speed"]} Х2', str(x2_users_delta + x2_activations_delta), [
-        fmt_row('Пользователей', f'{x2_users:,}', str(x2_users_delta)),
-        fmt_row('Активаций', f'{x2_activations:,}', str(x2_activations_delta)),
-    ])
-    
-    sec_profile = fmt_section('🎁 ПРИПИСКА', str(profile_active_delta + profile_received_delta + profile_removed_delta + profile_returned_delta), [
-        fmt_row('Активно', f'{profile_active:,}', str(profile_active_delta)),
-        fmt_row('Получили', f'{profile_received:,}', str(profile_received_delta)),
-        fmt_row('Сняли', f'{profile_removed:,}', str(profile_removed_delta)),
-        fmt_row('Вернули', f'{profile_returned:,}', str(profile_returned_delta)),
-    ])
-    
-    sec_promo = fmt_section('🎟 ПРОМОКОДЫ', str(promo_activations_delta + promo_users_delta), [
-        fmt_row('Активаций', f'{promo_activations:,}', str(promo_activations_delta)),
-        fmt_row('Людей', f'{promo_users:,}', str(promo_users_delta)),
-        fmt_row('Stars', f'{promo_stars:,} {EMOJI["stars"]}', str(promo_stars_delta)),
-        fmt_row('Mining', f'{promo_mining:,}с', str(promo_mining_delta)),
-    ])
-    
-    # OWN + PIARFLOW sponsor summary (same format as admin_sponsors)
-    own_total_delta, _ = await get_delta("own_total", 1)
-    pf_subs_total_delta, _ = await get_delta("pf_subs_completed", 1)
-    
-    sec_own = fmt_section('📋 Обязательные подписки', str(own_total_delta), [
-        fmt_row('Подписок', f'{own_total:,}'),
-        fmt_row('Выдано спонсоров', f'{own_views_issued:,}'),
-        fmt_row('Уникальных юзеров', f'{own_unique:,}'),
+    subs_total = 0
+    try:
+        async with aiosqlite.connect(sponsors_core_db.DB_PATH) as sdb_conn:
+            cur = await sdb_conn.execute(
+                "SELECT COUNT(*) FROM subscription_events WHERE bot_name='miner' AND action='subscribed'")
+            subs_total = (await cur.fetchone())[0] or 0
+    except Exception:
+        pass
+
+    profit = sponsor_earned - withdrawal
+
+    sec_users = fmt_section('👥 Пользователи', str(total_users_delta), [
+        fmt_row('Всего', f'{total_users:,}', str(total_users_delta)),
+        fmt_row('За 24ч', f'{new_day:,}'),
     ])
 
-    pool = await pool_metrics("miner")
-    _pm = pool["total"]
-    _mg_earn = (await sponsor_integration.get_service_stats("mgram")).get("earnings") or {}
-    try:
-        _mg_earned = float(_mg_earn.get("total_earned") or 0)
-    except (TypeError, ValueError):
-        _mg_earned = 0.0
-    _tg_stats = await sponsor_integration.get_service_stats("tgrass")
-    try:
-        _tg_earned = float(_tg_stats.get("total_earned") or 0)
-    except (TypeError, ValueError):
-        _tg_earned = 0.0
-    _tf_stats = await sponsor_integration.get_service_stats("trafsly")
-    try:
-        _tf_earned = float(_tf_stats.get("total_earned") or 0)
-    except (TypeError, ValueError):
-        _tf_earned = 0.0
-    _ty_stats = await sponsor_integration.get_service_stats("traffy")
-    try:
-        _ty_earned = float(_ty_stats.get("total_earned_rub") or 0)
-    except (TypeError, ValueError):
-        _ty_earned = 0.0
-    _ln_stats = await sponsor_integration.get_service_stats("linkni")
-    try:
-        _ln_earned = float(_ln_stats.get("total_earned_rub") or 0)
-    except (TypeError, ValueError):
-        _ln_earned = 0.0
-    _bh_stats = await sponsor_integration.get_service_stats("botohub")
-    try:
-        _bh_earned = float(_bh_stats.get("total_earned_rub") or 0)
-    except (TypeError, ValueError):
-        _bh_earned = 0.0
-    _earned_all = pf_earned + pool["by_source"].get("flyer", {}).get("earned_est", 0) + (_mg_earned or pool["by_source"].get("mgram", {}).get("earned_est", 0)) + (_tg_earned or pool["by_source"].get("tgrass", {}).get("earned_est", 0)) + (_bh_earned or pool["by_source"].get("botohub", {}).get("earned_est", 0)) + (_tf_earned or pool["by_source"].get("trafsly", {}).get("earned_est", 0)) + _ty_earned + (_ln_earned or pool["by_source"].get("linkni", {}).get("earned_est", 0))
-    _subs_all = pf_sold_subs + sum(s.get("subscribed", 0) for src, s in pool["by_source"].items() if src != "piarflow")
-    sec_pf = fmt_section('🌐 Спонсоры', str(pf_subs_total_delta), [
-        fmt_row('Подписок', f'{_subs_all:,}'),
-        fmt_row('Выдано спонсоров', f'{_pm["issued"]:,}'),
-        fmt_row('Уникальных юзеров', f'{_pm["unique_users"]:,}'),
-        fmt_row('Заработано', f'{_earned_all:,.2f}₽'),
+    sec_miner = fmt_section(f'{EMOJI["miner"]} Майнинг', str(mined_delta), [
+        fmt_row('Активных майнеров', f'{active_miners:,}'),
+        fmt_row('Запусков всего', f'{miner_activations:,}'),
+        fmt_row('Намайнено', f'{mined:.2f} {EMOJI["stars"]}', str(mined_delta)),
     ])
-    
+
+    sec_money = fmt_section('💰 Деньги', '', [
+        fmt_row('Заработано юзерами', f'{users_earned:.2f} {EMOJI["stars"]}'),
+        fmt_row('Выплачено юзерам', f'{withdrawal:,} {EMOJI["stars"]}'),
+        fmt_row('Спонсоры', f'{sponsor_earned:,.2f}₽'),
+        fmt_row('Прибыль админа', f'{profit:,.2f}₽'),
+    ])
+
+    sec_subs = fmt_section('🌐 Спонсоры', '', [
+        fmt_row('Подписок', f'{subs_total:,}'),
+    ])
+
     text = (
-        f"<b>{EMOJI['stats']} СТАТИСТИКА ПРОЕКТА</b>  Реф: {ref_health}\n\n"
+        f"<b>{EMOJI['stats']} СТАТИСТИКА ПРОЕКТА</b>\n\n"
         f"{sec_users}\n\n"
-        f"{sec_finance}\n\n"
         f"{sec_miner}\n\n"
-        f"{sec_x2}\n\n"
-        f"{sec_profile}\n\n"
-        f"{sec_promo}\n\n"
-        f"{sec_own}\n\n"
-        f"{sec_pf}"
+        f"{sec_money}\n\n"
+        f"{sec_subs}"
     )
-    
+
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_overview", icon_custom_emoji_id="5348235921433080508"))
     kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
-    
+
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
 
@@ -10296,6 +10125,25 @@ async def admin_moderation_callback(callback_query: CallbackQuery):
     
     text = f"<b>{EMOJI['krest']} Модерация</b>\n\nВыберите действие:"
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
+
+
+@dp.callback_query(F.data == "admin_ads")
+async def admin_ads_callback(callback_query: CallbackQuery):
+    if callback_query.from_user.id != ADMIN_ID:
+        await callback_query.answer("Нет доступа", show_alert=True)
+        return
+
+    text = (
+        f"<b>{EMOJI['stats']} Реклама</b>\n\n"
+        f"<b>В разработке</b>\n\n"
+        f"<b>Здесь будет покупка и размещение рекламы,</b>\n"
+        f"<b>в том числе через мини-апп.</b>\n\n"
+        f"<i>Ожидайте обновлений...</i>"
+    )
+    kb = InlineKeyboardBuilder()
+    kb.row(InlineKeyboardButton(text="Назад", callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
+    await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
+    await callback_query.answer()
 
 
 @dp.callback_query(F.data == "admin_broadcast")

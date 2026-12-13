@@ -1363,6 +1363,8 @@ TEXTS = {
         "k_finansy_2": "💰 Финансы",
         "k_topy": "🏆 Топы",
         "k_moderaciya_2": "🔨 Модерация",
+        "k_reklama": "📢 Реклама",
+        "k_ads_wip": "<b>{p0} Реклама</b>\n\n<blockquote>{p1}</blockquote>\n\n<b>Здесь будет покупка и размещение рекламы,</b>\n<b>в том числе через мини-апп.</b>\n\n<i>Ожидайте обновлений...</i>",
         "k_b_ispolzovanie_b": "<b>Использование:</b> /check <user_id>",
         "k_p0_b_popolnenie": "├ {p0} <b>Пополнение:</b> {p1:,} оп. | {p2:,}₽ ({p3:,} {p4})",
         "k_obnovit": "Обновить",
@@ -1396,6 +1398,9 @@ TEXTS = {
         "k_kruzhkov": "Кружков",
         "k_prosmotrov": "Просмотров",
         "k_ocenok": "Оценок",
+        "k_likes": "👍 Лайки",
+        "k_dislikes": "👎 Дизлайки",
+        "k_sec_earned": "🏆 Заработок юзеров",
         "k_piarflow_zarabotok": "Спонсоры заработок",
         "k_vyplaty_avtoram": "Выплаты авторам",
         "k_pribyl_2": "Прибыль",
@@ -2566,6 +2571,8 @@ TEXTS = {
         "k_finansy_2": "💰 Finance",
         "k_topy": "🏆 Tops",
         "k_moderaciya_2": "🔨 Moderation",
+        "k_reklama": "📢 Ads",
+        "k_ads_wip": "<b>{p0} Ads</b>\n\n<blockquote>{p1}</blockquote>\n\n<b>Ad purchase and placement will be here,</b>\n<b>including via mini app.</b>\n\n<i>Stay tuned...</i>",
         "k_b_ispolzovanie_b": "<b>Usage:</b> /check <user_id>",
         "k_p0_b_popolnenie": "├ {p0} <b>Replenishment:</b> {p1:,} op. | {p2:,}₽ ({p3:,} {p4} )",
         "k_obnovit": "Update",
@@ -2599,6 +2606,9 @@ TEXTS = {
         "k_kruzhkov": "Kruzhkov",
         "k_prosmotrov": "Views",
         "k_ocenok": "Estimates",
+        "k_likes": "👍 Likes",
+        "k_dislikes": "👎 Dislikes",
+        "k_sec_earned": "🏆 User earnings",
         "k_piarflow_zarabotok": "Sponsor earnings",
         "k_vyplaty_avtoram": "Payments to authors",
         "k_pribyl_2": "Profit",
@@ -4301,8 +4311,6 @@ async def activate_check(message: Message, check_code: str):
         reply_markup=kb.as_markup(),
         parse_mode='HTML'
     )
-
-
 
 
 @dp.message(Command('start'))
@@ -8860,7 +8868,6 @@ async def process_dm_price(message: types.Message, state: FSMContext):
     await state.clear()
 
 
-
 async def show_author_profile_from_message(message: Message, state: FSMContext = None):
     """Show author profile from a message context (not callback query)"""
     user_id = message.from_user.id
@@ -9020,7 +9027,6 @@ async def copy_friend_text_callback(callback_query: CallbackQuery):
     lang = (await get_user_prefs(callback_query.from_user.id))['language']
     text = TEXTS[lang]["invite_friend_text"].format(user_id=callback_query.from_user.id, BOT_USERNAME=BOT_USERNAME)
     await callback_query.answer(TEXTS[lang]["invite_friend_copied"], show_alert=True)
-
 
 
 async def track_circle_view(user_id: int):
@@ -9363,8 +9369,6 @@ async def read_faq_callback(callback_query: CallbackQuery):
         f"<b>{t['faq_q15']}</b>\n<blockquote>{t['faq_a15']}</blockquote>\n\n"
     )
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
-
-
 
 
 # ============================================================
@@ -10844,7 +10848,6 @@ async def send_random_circle(callback_query: CallbackQuery, lang: str):
         print(f"Error sending circle: {e}")
 
 
-
 async def send_circle(callback_query: CallbackQuery, circle):
     """Отправка кружка с клавиатурой"""
     user_id = callback_query.from_user.id
@@ -10900,7 +10903,6 @@ async def send_circle(callback_query: CallbackQuery, circle):
         await send_circle_video(bot, chat_id, circle_id, user_id=user_id, reply_markup=kb.as_markup(), protect_content=protect)
     except Exception as e:
         print(f"Error sending next circle: {e}")
-
 
 
 @dp.callback_query(F.data.startswith("view_author_from_circle_"))
@@ -11420,7 +11422,6 @@ async def purchase_circle_callback(callback_query: CallbackQuery):
         await callback_query.answer()
         return
     await send_purchase_circle(callback_query, int(parts[2]), int(parts[3]))
-
 
 
 # ===== Circle Comments =====
@@ -12134,7 +12135,8 @@ async def stats_command(message: Message):
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_topy"]), callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_moderaciya_2"]), callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_moderaciya_2"]), callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148"),
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_reklama"]), callback_data="admin_ads", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
@@ -12793,7 +12795,8 @@ async def admin_stats_menu_callback(callback_query: CallbackQuery):
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_topy"]), callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_moderaciya_2"]), callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_moderaciya_2"]), callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148"),
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_reklama"]), callback_data="admin_ads", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
@@ -12811,42 +12814,10 @@ async def admin_overview_callback(callback_query: CallbackQuery):
         await callback_query.answer(TEXTS[lang]["k_net_dostupa"], show_alert=True)
         return
     lang = (await get_user_prefs(callback_query.from_user.id))['language']
-    
-    # Get all metrics with deltas
-    total_users_delta, _ = await get_delta("total_users", 1)
-    active_users_delta, _ = await get_delta("active_users", 1)
-    premium_users_delta, _ = await get_delta("premium_users", 1)
-    authors_delta, _ = await get_delta("authors", 1)
-    bots_delta, _ = await get_delta("bots", 1)
-    active_24h_delta, _ = await get_delta("active_24h", 1)
-    active_circles_delta, _ = await get_delta("active_circles", 1)
-    pending_circles_delta, _ = await get_delta("pending_circles", 1)
-    total_views_delta, _ = await get_delta("total_views", 1)
-    views_24h_delta, _ = await get_delta("views_24h", 1)
-    topup_rub_delta, _ = await get_delta("topup_rub", 1)
-    topup_count_delta, _ = await get_delta("topup_count", 1)
-    withdraw_rub_delta, _ = await get_delta("withdraw_rub", 1)
-    author_rub_delta, _ = await get_delta("author_rub", 1)
-    special_completed_delta, _ = await get_delta("special_completed", 1)
-    any_completed_delta, _ = await get_delta("any_completed", 1)
-    total_invited_delta, _ = await get_delta("total_invited", 1)
-    total_completed_delta, _ = await get_delta("total_completed", 1)
-    total_ref_earned_delta, _ = await get_delta("total_ref_earned", 1)
-    own_subs_24h_delta, _ = await get_delta("own_subs_24h", 1)
-    pf_subs_24h_delta, _ = await get_delta("pf_subs_24h", 1)
-    # Task metrics
-    tasks_completed_delta, _ = await get_delta("tasks_completed", 1)
-    tasks_views_earned_delta, _ = await get_delta("tasks_views_earned", 1)
-    tasks_coins_earned_delta, _ = await get_delta("tasks_coins_earned", 1)
-    # Sponsor metrics
-    own_subs_total_delta, _ = await get_delta("own_subs_completed", 1)
-    own_unique_delta, _ = await get_delta("own_unique", 1)
-    own_views_issued_delta, _ = await get_delta("own_views_issued", 1)
-    pf_subs_total_delta, _ = await get_delta("pf_subs_completed", 1)
-    pf_unique_delta, _ = await get_delta("pf_unique", 1)
-    pf_views_issued_delta, _ = await get_delta("pf_views_issued", 1)
 
-    # Current values
+    total_users_delta, _ = await get_delta("total_users", 1)
+    total_views_delta, _ = await get_delta("total_views", 1)
+
     async with aiosqlite.connect(get_db_path()) as db:
         cursor = await db.execute("SELECT COUNT(*) FROM users")
         total_users = (await cursor.fetchone())[0]
@@ -12854,249 +12825,93 @@ async def admin_overview_callback(callback_query: CallbackQuery):
         cursor = await db.execute("SELECT COUNT(*) FROM users WHERE created_at > datetime('now', '-1 day')")
         new_users_24h = (await cursor.fetchone())[0] or 0
 
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE is_new = 1")
-        bots = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE circles_watched_today > 0")
-        active_24h = (await cursor.fetchone())[0] or 0
+        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE last_activity IS NOT NULL AND last_activity > datetime('now', '-24 hours')")
+        online_24h = (await cursor.fetchone())[0] or 0
 
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE is_new = 0")
-        humans = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE premium_until IS NOT NULL AND premium_until > datetime('now')")
-        premium_users = (await cursor.fetchone())[0]
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE is_author_approved = 1")
-        authors = (await cursor.fetchone())[0]
-        
         cursor = await db.execute("SELECT COUNT(*) FROM circles WHERE status = 1")
         active_circles = (await cursor.fetchone())[0]
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM circles WHERE status IN (2, 3)")
-        pending_circles = (await cursor.fetchone())[0] or 0
-        
+
         cursor = await db.execute("SELECT SUM(views) FROM circles WHERE status = 1")
         total_views = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM circle_views WHERE date(created_at) = date('now')")
-        views_24h = (await cursor.fetchone())[0] or 0
-        
-        # All-time finance stats
-        cursor = await db.execute("SELECT SUM(amount_rub) FROM transactions WHERE type = 'balance_topup'")
-        topup_all = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT SUM(amount_rub) FROM transactions WHERE type = 'premium_purchase'")
-        premium_purchases_rub = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT SUM(amount_rub) FROM transactions WHERE type = 'author_withdraw'")
-        withdraw_all = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM daily_tasks WHERE json_array_length(completed_json) = 5")
-        special_reward_recipients = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM daily_tasks WHERE json_array_length(completed_json) > 0")
-        any_completed = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT SUM(invited_count) FROM users")
-        total_invited = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT SUM(completed_count) FROM users")
-        total_completed = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT SUM(ref_earned) FROM users")
-        total_ref_earned = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE invited_count > 0")
-        users_with_refs = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM subscription_stats WHERE type = 'own' AND action IN ('subscribed', 'issued') AND date(created_at, 'unixepoch') = date('now')")
-        own_subs_24h = (await cursor.fetchone())[0] or 0
-        
-        cursor = await db.execute("SELECT COUNT(*) FROM subscription_stats WHERE type = 'piarflow' AND action IN ('subscribed', 'issued') AND date(created_at, 'unixepoch') = date('now')")
-        pf_subs_24h = (await cursor.fetchone())[0] or 0
-        
-        # Спонсоры: единый слой метрик sponsors_core.stats
-        pfm = await piarflow_metrics(sponsor_integration)
-        lm = await local_metrics(db)
-        om = await own_core.own_metrics("krug")
-        own_total, own_views_issued, own_unique = om["subs"], lm["own_issued"], om["unique"]
-        pf_sold_subs, pf_completed = pfm["sold_subs"], pfm["counted"]
-        pf_views_issued, pf_unique = lm["pf_issued"], lm["pf_unique"]
-        pf_earned, pf_available = pfm["earned"], pfm["available"]
-        piarflow_bot = {"earned": pfm["earned"]}
-        sponsor_earned_all = sum((await sponsors_earned(sponsor_integration, "krug")).values())
-        
-        # All-time task stats: всего выполненных заданий = строк в daily_task_completions
-        cursor = await db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='daily_task_completions'")
-        if await cursor.fetchone():
-            cursor = await db.execute("SELECT COUNT(*) FROM daily_task_completions")
-            tasks_completed_all = (await cursor.fetchone())[0] or 0
-            cursor = await db.execute("SELECT COUNT(*) FROM daily_task_completions WHERE date(completed_at) = date('now')")
-            tasks_completed_24h = (await cursor.fetchone())[0] or 0
-        else:
-            tasks_completed_all = tasks_completed_24h = 0
-        cursor = await db.execute("SELECT COUNT(*) FROM daily_tasks WHERE json_array_length(completed_json) > 0")
-        tasks_started_all = (await cursor.fetchone())[0] or 0
-        
-        # Get likes/dislikes for overview
+
         cursor = await db.execute("SELECT SUM(likes) FROM circles WHERE status = 1")
         total_likes = (await cursor.fetchone())[0] or 0
         cursor = await db.execute("SELECT SUM(dislikes) FROM circles WHERE status = 1")
         total_dislikes = (await cursor.fetchone())[0] or 0
-        total_ratings = total_likes + total_dislikes
-        
-        # Views/coins earned from tasks (from daily_task_completions)
+
+        cursor = await db.execute("SELECT SUM(amount_rub) FROM transactions WHERE type = 'balance_topup'")
+        topup_all = (await cursor.fetchone())[0] or 0
+
+        cursor = await db.execute("SELECT SUM(amount_rub) FROM transactions WHERE type = 'author_withdraw'")
+        withdraw_all = (await cursor.fetchone())[0] or 0
+
+        cursor = await db.execute("SELECT SUM(ref_earned) FROM users")
+        total_ref_earned = (await cursor.fetchone())[0] or 0
+
+        sponsor_earned_all = sum((await sponsors_earned(sponsor_integration, "krug")).values())
+
         cursor = await db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='daily_task_completions'")
         if await cursor.fetchone():
             cursor = await db.execute("SELECT COALESCE(SUM(reward_views),0), COALESCE(SUM(reward_coins),0) FROM daily_task_completions")
             task_views_earned, task_coins_earned = (await cursor.fetchone()) or (0, 0)
         else:
             task_views_earned = task_coins_earned = 0
-        
-        # 24h task category stats (check if table exists)
-        cursor = await db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='daily_task_completions'")
-        has_completions_table = await cursor.fetchone()
-        
-        if has_completions_table:
-            cursor = await db.execute("""
-                SELECT category, COUNT(*) 
-                FROM daily_task_completions
-                WHERE date(completed_at) = date('now')
-                GROUP BY category
-            """)
-            task_cats_24h = dict(await cursor.fetchall())
-        else:
-            task_cats_24h = {}
-        
-        # Add online stats (need last_activity column)
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE last_activity IS NOT NULL AND last_activity > datetime('now', '-5 minutes')")
-        online_5m = (await cursor.fetchone())[0] or 0
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE last_activity IS NOT NULL AND last_activity > datetime('now', '-24 hours')")
-        online_24h = (await cursor.fetchone())[0] or 0
-        cursor = await db.execute("SELECT COUNT(*) FROM users WHERE last_activity IS NOT NULL AND last_activity > datetime('now', '-30 days')")
-        online_30d = (await cursor.fetchone())[0] or 0
-    
-    # Health indicators
-    referral_conversion = (total_completed / total_invited * 100) if total_invited > 0 else 0
-    ref_health = await get_health_indicator("referral_conversion", referral_conversion)
-    mod_health = await get_health_indicator("pending_moderation", pending_circles)
-    
+
+    subs_total = 0
+    try:
+        async with aiosqlite.connect(sponsors_core_db.DB_PATH) as sdb_conn:
+            cur = await sdb_conn.execute(
+                "SELECT COUNT(*) FROM subscription_events WHERE bot_name='krug' AND action='subscribed'")
+            subs_total = (await cur.fetchone())[0] or 0
+    except Exception:
+        pass
+
     profit_all = topup_all + sponsor_earned_all - withdraw_all
-    
-    # Helper for delta formatting
-    def d(val: int) -> str:
-        s = str(val)
-        return f" (+{s})" if s and not s.startswith("-") else f" ({s})" if s else ""
-    
-    # Build pre-formatted tables (monospace, perfect alignment in Telegram)
+
     def fmt_row(label: str, value: str, delta: str = "") -> str:
         return _adm_row(label, value, delta)
-    def fmt_header(title: str, delta: str = "") -> str:
-        return f"<h3>{_admin_title(title)}{_adm_d(delta)}</h3>" if title else ""
     def fmt_section(title: str, delta: str, rows: list) -> str:
         return _adm_sec(title, delta, rows)
+
     sec_users = fmt_section(TEXTS[lang]["k_polzovateli"], str(total_users_delta), [
         fmt_row(TEXTS[lang]["k_vsego"], f'{total_users:,}', str(total_users_delta)),
         fmt_row(TEXTS[lang]["k_za_24ch"], f'{new_users_24h:,}'),
-        fmt_row(TEXTS[lang]["k_onlayn_5_min"], f'{online_5m:,}'),
         fmt_row(TEXTS[lang]["k_onlayn_24ch"], f'{online_24h:,}'),
-        fmt_row(TEXTS[lang]["k_onlayn_30_dn"], f'{online_30d:,}'),
-        fmt_row(TEXTS[lang]["k_boty"], f'{bots:,}', str(bots_delta)),
-        fmt_row(TEXTS[lang]["k_lyudi"], f'{humans:,}'),
-        fmt_row(TEXTS[lang]["k_premium_2"], f'{premium_users:,}', str(premium_users_delta)),
-        fmt_row(TEXTS[lang]["k_avtory_2"], f'{authors:,}', str(authors_delta)),
     ])
 
-    sec_circles = fmt_section(TEXTS[lang]["k_kruzhki"], str(active_circles_delta), [
+    sec_circles = fmt_section(TEXTS[lang]["k_kruzhki"], '', [
         fmt_row(TEXTS[lang]["k_kruzhkov"], f'{active_circles:,}'),
         fmt_row(TEXTS[lang]["k_prosmotrov"], f'{total_views:,}', str(total_views_delta)),
-        fmt_row(TEXTS[lang]["k_ocenok"], f'{total_ratings:,}'),
+        fmt_row(TEXTS[lang]["k_likes"], f'{total_likes:,}'),
+        fmt_row(TEXTS[lang]["k_dislikes"], f'{total_dislikes:,}'),
     ])
-    
+
+    sec_earned = fmt_section(TEXTS[lang]["k_sec_earned"], '', [
+        fmt_row(TEXTS[lang]["k_prosmotrov_polucheno"], f'{task_views_earned:,}'),
+        fmt_row(TEXTS[lang]["k_monet_polucheno"], f'{task_coins_earned:,}'),
+        fmt_row(TEXTS[lang]["k_zarabotano_refovodami"], f'{total_ref_earned:,}'),
+    ])
+
     sec_finance = fmt_section(TEXTS[lang]["k_finansy_za_vse"], '', [
-        fmt_row(TEXTS[lang]["k_popolneniya"], f'{topup_all:,.2f}₽', ''),
-        fmt_row(TEXTS[lang]["k_piarflow_zarabotok"], f'{sponsor_earned_all:,.2f}₽', ''),
-        fmt_row(TEXTS[lang]["k_vyvody_avtorov"], f'{withdraw_all:,.2f}₽', ''),
-        fmt_row(TEXTS[lang]["k_pribyl_2"], f'{profit_all:,.2f}₽', ''),
+        fmt_row(TEXTS[lang]["k_popolneniya"], f'{topup_all:,.2f}₽'),
+        fmt_row(TEXTS[lang]["k_piarflow_zarabotok"], f'{sponsor_earned_all:,.2f}₽'),
+        fmt_row(TEXTS[lang]["k_vyvody_avtorov"], f'{withdraw_all:,.2f}₽'),
+        fmt_row(TEXTS[lang]["k_pribyl_2"], f'{profit_all:,.2f}₽'),
     ])
-    
-    sec_tasks = fmt_section(TEXTS[lang]["k_zadaniya"], str(tasks_completed_delta), [
-        fmt_row(TEXTS[lang]["k_vsego_vypolneno"], f'{tasks_completed_all:,}', ''),
-        fmt_row(TEXTS[lang]["k_vypolneno_24ch"], f'{tasks_completed_24h:,}', ''),
-        fmt_row(TEXTS[lang]["k_nachali_vypolnenie"], f'{tasks_started_all:,}', str(any_completed_delta)),
-        fmt_row(TEXTS[lang]["k_osobyh_nagrad_5"], f'{special_reward_recipients:,}', str(special_completed_delta)),
-        fmt_row(TEXTS[lang]["k_prosmotrov_polucheno"], f'{task_views_earned:,}', str(tasks_views_earned_delta)),
-        fmt_row(TEXTS[lang]["k_monet_polucheno"], f'{task_coins_earned:,}', str(tasks_coins_earned_delta)),
-        fmt_row(TEXTS[lang]["k_po_kategoriyam"], f"💎{task_cats_24h.get('donation',0)} 🔴{task_cats_24h.get('hard',0)} 🟡{task_cats_24h.get('medium',0)} 🟢{task_cats_24h.get('easy',0)}", ''),
+
+    sec_subs = fmt_section(TEXTS[lang]["k_sponsory_all"], '', [
+        fmt_row(TEXTS[lang]["k_podpisok"], f'{subs_total:,}'),
     ])
-    
-    sec_refs = fmt_section(TEXTS[lang]["k_referalka"], str(total_invited_delta), [
-        fmt_row(TEXTS[lang]["k_priglasheno_2"], f'{total_invited:,}', ''),
-        fmt_row(TEXTS[lang]["k_vypolnili_uslovie"], f'       {total_completed:,} ({referral_conversion:.2f}%)', str(total_completed_delta)),
-        fmt_row(TEXTS[lang]["k_zarabotano_refovodami"], f'{total_ref_earned:,}', str(total_ref_earned_delta)),
-        fmt_row(TEXTS[lang]["k_refovodov"], f'{users_with_refs:,}', ''),
-    ])
-    
-    # OWN + PIARFLOW sponsor summary (same format as admin_sponsors)
-    own_total_delta, _ = await get_delta("own_total", 1)
-    pf_subs_total_delta, _ = await get_delta("pf_subs_completed", 1)
-    
-    sec_own = fmt_section(TEXTS[lang]["k_sponsory_own"], str(own_total_delta), [
-        fmt_row(TEXTS[lang]["k_podpisok"], f'{own_total:,}'),
-        fmt_row(TEXTS[lang]["k_vydano_sponsorov"], f'{own_views_issued:,}'),
-        fmt_row(TEXTS[lang]["k_unikalnyh_yuzerov"], f'{own_unique:,}'),
-    ])
-    
-    pool = await pool_metrics("krug")
-    _pm = pool["total"]
-    _mg_earn = (await sponsor_integration.get_service_stats("mgram")).get("earnings") or {}
-    try:
-        _mg_earned = float(_mg_earn.get("total_earned") or 0)
-    except (TypeError, ValueError):
-        _mg_earned = 0.0
-    _tg_stats = await sponsor_integration.get_service_stats("tgrass")
-    try:
-        _tg_earned = float(_tg_stats.get("total_earned") or 0)
-    except (TypeError, ValueError):
-        _tg_earned = 0.0
-    _tf_stats = await sponsor_integration.get_service_stats("trafsly")
-    try:
-        _tf_earned = float(_tf_stats.get("total_earned") or 0)
-    except (TypeError, ValueError):
-        _tf_earned = 0.0
-    _ty_stats = await sponsor_integration.get_service_stats("traffy")
-    try:
-        _ty_earned = float(_ty_stats.get("total_earned_rub") or 0)
-    except (TypeError, ValueError):
-        _ty_earned = 0.0
-    _ln_stats = await sponsor_integration.get_service_stats("linkni")
-    try:
-        _ln_earned = float(_ln_stats.get("total_earned_rub") or 0)
-    except (TypeError, ValueError):
-        _ln_earned = 0.0
-    _bh_stats = await sponsor_integration.get_service_stats("botohub")
-    try:
-        _bh_earned = float(_bh_stats.get("total_earned_rub") or 0)
-    except (TypeError, ValueError):
-        _bh_earned = 0.0
-    _earned_all = pf_earned + pool["by_source"].get("flyer", {}).get("earned_est", 0) + (_mg_earned or pool["by_source"].get("mgram", {}).get("earned_est", 0)) + (_tg_earned or pool["by_source"].get("tgrass", {}).get("earned_est", 0)) + (_bh_earned or pool["by_source"].get("botohub", {}).get("earned_est", 0)) + (_tf_earned or pool["by_source"].get("trafsly", {}).get("earned_est", 0)) + _ty_earned + (_ln_earned or pool["by_source"].get("linkni", {}).get("earned_est", 0))
-    _subs_all = pf_sold_subs + sum(s.get("subscribed", 0) for src, s in pool["by_source"].items() if src != "piarflow")
-    sec_pf = fmt_section(TEXTS[lang]["k_sponsory_all"], str(pf_subs_total_delta), [
-        fmt_row(TEXTS[lang]["k_podpisok"], f'{_subs_all:,}'),
-        fmt_row(TEXTS[lang]["k_vydano_sponsorov"], f'{_pm["issued"]:,}'),
-        fmt_row(TEXTS[lang]["k_unikalnyh_yuzerov"], f'{_pm["unique_users"]:,}'),
-        fmt_row(TEXTS[lang]["k_zarabotano_2"], f'{_earned_all:,.2f}₽'),
-    ])
-    
-    # Card-style sections
+
     text = (
-        TEXTS[lang]["k_b_p0_statistika_2"].format(p0=EMOJI['stats'], p1=ref_health, p2=mod_health, p3=sec_users, p4=sec_circles, p5=sec_finance, p6=sec_tasks, p7=sec_refs, p8=sec_own, p9=sec_pf)
+        f"<b>{TEXTS[lang]['k_statistika']}</b>\n\n"
+        f"{sec_users}\n\n{sec_circles}\n\n{sec_earned}\n\n{sec_finance}\n\n{sec_subs}"
     )
-    
+
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_overview", icon_custom_emoji_id="5348235921433080508"))
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
-    
+
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
 
@@ -13529,6 +13344,21 @@ async def admin_moderation_callback(callback_query: CallbackQuery):
         TEXTS[lang]["k_b_moderaciya_b"]
     )
     
+    await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
+    await callback_query.answer()
+
+
+@dp.callback_query(F.data == "admin_ads")
+async def admin_ads_callback(callback_query: CallbackQuery):
+    lang = (await get_user_prefs(callback_query.from_user.id))['language']
+    if callback_query.from_user.id != ADMIN_ID:
+        await callback_query.answer(TEXTS[lang]["k_net_dostupa"], show_alert=True)
+        return
+    lang = (await get_user_prefs(callback_query.from_user.id))['language']
+
+    text = TEXTS[lang]["k_ads_wip"].format(p0=EMOJI['stats'], p1=TEXTS[lang]["k_v_razrabotke"])
+    kb = InlineKeyboardBuilder()
+    kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_nazad"]), callback_data="admin_stats_menu", icon_custom_emoji_id="5346005218498749366"))
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
 

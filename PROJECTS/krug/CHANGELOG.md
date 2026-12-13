@@ -1,6 +1,8 @@
 # Krug Bot Changelog
 
 ## Made Changes — admin stats: removed all delta metrics (2026-12-06)
+
+- Admin overview slimmed to key metrics (bilingual): users(+24h/online), circles/views/likes/dislikes, user earnings (task rewards+refs), finance (topups/sponsor earnings/author payouts/profit), total subscriptions. Added TEXTS keys k_likes/k_dislikes/k_sec_earned/k_reklama/k_ads_wip (ru+en), "Реклама" button in both admin menus + admin_ads stub handler. Removed dead duplicate admin_overview_callback.
 1. `_adm_d()` now returns "" — every `(+N)`/`(0 ▼ -100.0% (47.0))` delta in section titles and table rows is gone across all admin screens. Clean values only.
 
 ## Made Changes — sponsor pool reserve + views reward fix + toast emoji (2026-12-06)

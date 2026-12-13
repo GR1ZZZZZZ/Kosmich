@@ -1,5 +1,7 @@
 # Hearts Project Change Log
 
+- Admin overview slimmed to key metrics: users(+24h), total throws, user earnings (gifts+promo), deposits, payouts, sponsor earnings, admin profit, total subscriptions. Removed top_rewards_log from stats (feature dropped). Added "Реклама" stub button + admin_ads handler in both admin menus.
+
 **2026-12-13: Flowly sponsor adapter + stats in admin panels**
 - Added Flowly sponsor adapter (sponsors_core/adapters/flowly.py) with issue_sponsors, check_subscriptions, verify_subscription, parse_webhook, verify_webhook_signature, get_stats. Per-bot API keys FLOWLY_API_KEY_{BOT} and bot IDs FLOWLY_BOT_ID_{BOT} in .env. Webhook URL: WEBHOOK_BASE_URL/sponsors/webhook/flowly?bot=<bot_name>.
 - Added Flowly stats section to admin_sponsors in hearts.py (miner.py and krug.py already had it; tasks.py also updated).
