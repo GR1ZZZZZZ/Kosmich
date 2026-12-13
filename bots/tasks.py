@@ -2620,11 +2620,9 @@ async def tasks_screen(callback: CallbackQuery):
 async def task_skip(callback: CallbackQuery):
     uid = callback.from_user.id
     chat_id = callback.message.chat.id
-    st = await _task_state(uid, chat_id)
+    st = _TASK_Q.get(uid)
     if not st or st["pos"] >= len(st["items"]):
-        # force refresh to ensure linkni is present
-        await _task_state(uid, chat_id)
-        st = _TASK_Q.get(uid)
+        st = await _task_state(uid, chat_id)
         if not st or st["pos"] >= len(st["items"]):
             await callback.answer(_TASK_NO_NEW)
             return
@@ -2638,11 +2636,9 @@ async def task_skip(callback: CallbackQuery):
 async def task_check(callback: CallbackQuery):
     uid = callback.from_user.id
     chat_id = callback.message.chat.id
-    st = await _task_state(uid, chat_id)
+    st = _TASK_Q.get(uid)
     if not st or st["pos"] >= len(st["items"]):
-        # force refresh to ensure linkni is present
-        await _task_state(uid, chat_id)
-        st = _TASK_Q.get(uid)
+        st = await _task_state(uid, chat_id)
         if not st or st["pos"] >= len(st["items"]):
             await callback.answer("Нет активного задания")
             return
