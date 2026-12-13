@@ -1,5 +1,7 @@
 # tasks CHANGELOG
 
+- Profit formula aligned: profit = sponsor revenue − paid withdrawals only (pending shown as memo row, not subtracted). "Заработано юзерами" already covers all credit kinds (task/ref/piggy) — verified no earning path bypasses credits.
+
 - Sponsor earnings audit: linkni get_stats now counts subs from sponsors.db (was local subscription_stats via _BOT_DB which lacks "tasks" and is empty for bots not writing it) — linkni earned no longer 0. pool_metrics earned_est now converts USD-ccy sources (traffy/linkni/botohub-usd-mode) to RUB so estimates are not ~80x understated.
 
 - Fixed owner revenue/profit: subscription_events.revenue is only filled by some adapters, so profit showed ~0. _money_stats now uses sponsors_earned() (API all-time totals, earned_est fallback) converted RUB->USD — same source as the Sponsors section, so dashboard matches sponsor stats (e.g. mgram 32₽ now counted). pool_metrics earned_est upgraded to all-time estimate (events + uncovered active subs) instead of current-subs-only sum.

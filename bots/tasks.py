@@ -5634,10 +5634,9 @@ async def _money_stats() -> dict:
     except Exception as e:
         print(f"subs count failed: {e}")
 
-    # Прибыль = доход от сервисов − все выплаты юзерам (paid + pending).
-    # Начисленное, но невыведенное — обязательство, а не расход: ушедшие
-    # без вывода юзеры оставляют деньги владельцу.
-    profit_usd = revenue_usd - total_withdrawn_usd - pending_wd_usd
+    # Прибыль = доход от сервисов − реально выплаченные выводы.
+    # Pending-заявки — ещё не выплаты, показываются отдельной строкой.
+    profit_usd = revenue_usd - total_withdrawn_usd
     profit_rub = profit_usd * usd_rub
 
     return {
@@ -5746,8 +5745,8 @@ async def _admin_finance() -> tuple[str, InlineKeyboardMarkup]:
     rows_profit = [
         _adm_row(f"{EMOJI['briefcase']} Доход от сервисов", f"${s['revenue_usd']:,.2f}"),
         _adm_row(f"{EMOJI['card']} Выплачено юзерам", f"-${s['total_withdrawn_usd']:,.2f}"),
-        _adm_row(f"{EMOJI['clock']} В заявках на вывод", f"-${s['pending_wd_usd']:,.2f}"),
-        _adm_row(f"{EMOJI['growth']} Прибыль (доход − выплаты)", f"${s['profit_usd']:,.2f} ({s['profit_rub']:,.0f}₽)"),
+        _adm_row(f"{EMOJI['growth']} Прибыль (доход − выплачено)", f"${s['profit_usd']:,.2f} ({s['profit_rub']:,.0f}₽)"),
+        _adm_row(f"{EMOJI['clock']} В заявках на вывод", f"${s['pending_wd_usd']:,.2f} ({s['pending_wd_cnt']})"),
     ]
 
     html = _dash_header(s) + (
