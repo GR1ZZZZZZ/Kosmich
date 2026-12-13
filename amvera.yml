@@ -90,4 +90,4 @@ env:
 
 run:
   persistenceMount: /data
-  command: sh -c 'python3 -m bots.tasks & python3 -m bots.hearts & python3 -m bots.miner & python3 -m bots.krug & python3 -m bots.sponsor_server & wait'
+  command: python3 -m bots.tasks
