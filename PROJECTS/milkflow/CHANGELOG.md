@@ -70,3 +70,4 @@
 - perf(tasks): parallelize main card (paid+msg_id+avatars+piggy in one gather), top screen (top_data+user+counts+avatar), piggy (user+event, merged ticket counts into 1 query), ref screen (per-level stats in gather); back_to_card reuses file_id for unchanged card image; added [perf] ticks to main/wd/top
 - fix(tasks): after gift purchase return to withdraw screen instead of main menu (send_wd_screen gained do_answer flag)
 - fix(tasks): gift_buy now returns to withdraw screen (send_wd_screen) instead of main menu; send_wd_screen accepts do_answer flag
+- perf(tasks): skip edit_message_text entirely when content signature unchanged (_LAST_EDIT sig cache on back/top/piggy paths), in-memory file_id cache (_FID_MEM) instead of sqlite per send, paid_total_usd 30s TTL cache

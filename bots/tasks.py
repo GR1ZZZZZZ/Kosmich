@@ -479,11 +479,19 @@ def _held(user: dict) -> float:
     return (user.get("held_balance") or 0.0) + (user.get("ref_held") or 0.0)
 
 
+_PAID_CACHE = (0.0, 0.0)
+
+
 async def paid_total_usd() -> float:
+    global _PAID_CACHE
+    if time.time() - _PAID_CACHE[1] < 30:
+        return _PAID_CACHE[0]
     async with connect_db() as db:
         cur = await db.execute(
             "SELECT COALESCE(SUM(amount_usd), 0) FROM withdrawals WHERE status = 'paid'")
-        return (await cur.fetchone())[0] or 0.0
+        v = (await cur.fetchone())[0] or 0.0
+    _PAID_CACHE = (v, time.time())
+    return v
 
 
 async def user_paid_usd(user_id: int) -> float:
@@ -1401,17 +1409,26 @@ def _rich_html(bot_me, user: dict, ucur: str, balance_usd: float, paid_usd: floa
     )
 
 
+_FID_MEM = {}
+
+
 async def _fid_get(key: str) -> str:
+    if key in _FID_MEM:
+        return _FID_MEM[key]
     try:
         async with connect_db() as db:
             cur = await db.execute("SELECT v FROM kv WHERE k=?", (key,))
             row = await cur.fetchone()
-            return row[0] if row else ""
+            v = row[0] if row else ""
+            if v:
+                _FID_MEM[key] = v
+            return v
     except Exception:
         return ""
 
 
 async def _fid_put(key: str, fid: str):
+    _FID_MEM[key] = fid
     try:
         async with connect_db() as db:
             await db.execute(
@@ -1521,6 +1538,7 @@ async def send_main_card(chat_id: int, user: dict):
         f"Все выплаты бота — в {chan}"
     )
     sent = await _send_rich_photo(chat_id, html, png, "card.png", "card", kb, plain)
+    _LAST_EDIT[sent.message_id] = _edit_sig(html, png, kb)
     _tick("main.send", _t0)
     async with connect_db() as db:
         await db.execute("UPDATE users SET main_msg_id = ? WHERE user_id = ?",
@@ -1955,6 +1973,9 @@ async def back_to_card(callback: CallbackQuery):
     kb = _kb(ucur, paid, piggy)
 
     import hashlib
+    sig = _edit_sig(html, png, kb)
+    if _LAST_EDIT.get(msg_id) == sig:
+        return
     fkey = f"fid:card:{hashlib.md5(png).hexdigest()}"
     fid = await _fid_get(fkey)
     media = InputMediaPhoto(media=fid or BufferedInputFile(png, "card.jpg"))
@@ -1973,6 +1994,7 @@ async def back_to_card(callback: CallbackQuery):
             ),
             reply_markup=kb
         )
+        _LAST_EDIT[msg_id] = sig
         _t0 = _tick("back.edit", _t0)
 
         async with connect_db() as db:
@@ -4749,11 +4771,37 @@ async def render_piggy_results_async(
     return await render_piggy_results(winners, pool_usd, total_tickets)
 
 
+_LAST_EDIT = {}
+
+
+def _kb_sig(kb) -> str:
+    try:
+        parts = []
+        for row in kb.inline_keyboard:
+            for b in row:
+                parts.append((b.text, b.callback_data, b.url, b.style))
+        return repr(parts)
+    except Exception:
+        return ""
+
+
+def _edit_sig(html: str, png: bytes | None, kb) -> str:
+    import hashlib
+    h = hashlib.md5()
+    h.update((html or "").encode())
+    h.update(_kb_sig(kb).encode())
+    if png:
+        h.update(hashlib.md5(png).digest())
+    return h.hexdigest()
+
+
 async def _edit_or_resend(callback: CallbackQuery, text: str, reply_markup=None, png: bytes = None, media_id: str = None) -> bool:
     """Try to edit message first, if fails - delete and send new."""
     chat_id = callback.message.chat.id
     msg_id = callback.message.message_id
-    
+    sig = _edit_sig(text, png, reply_markup)
+    if _LAST_EDIT.get(msg_id) == sig:
+        return True
     try:
         if png and media_id:
             import hashlib
@@ -4771,6 +4819,7 @@ async def _edit_or_resend(callback: CallbackQuery, text: str, reply_markup=None,
                 chat_id=chat_id, message_id=msg_id,
                 rich_message=InputRichMessage(html=_rh(text)),
                 reply_markup=reply_markup)
+        _LAST_EDIT[msg_id] = sig
         return True
     except Exception as e:
         print(f"edit failed: {e}")
