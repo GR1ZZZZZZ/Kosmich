@@ -18,8 +18,16 @@ import logging
 import sys
 from pathlib import Path
 
-# .env лежит в корне репо (на уровень выше bots/)
-_ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+try:
+    import pysqlite3 as _sqlite3
+    sys.modules["sqlite3"] = _sqlite3
+except ImportError:
+    pass
+
+# .env: рядом со скриптом, уровнем выше или в cwd
+_here = Path(__file__).resolve().parent
+_ENV_CANDIDATES = [_here / ".env", _here.parent / ".env", _here.parent.parent / ".env", Path(".env")]
+_ENV_PATH = next((p for p in _ENV_CANDIDATES if p.exists()), _ENV_CANDIDATES[0])
 try:
     from dotenv import load_dotenv
     load_dotenv(_ENV_PATH)
