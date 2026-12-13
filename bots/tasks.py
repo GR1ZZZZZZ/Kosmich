@@ -3296,7 +3296,7 @@ async def gift_extra(callback: CallbackQuery, state: FSMContext):
     gift_emoji_map = {1: "💝", 2: "🎁", 11: "🍾"}
     text = (f"<b>{gift_emoji_map.get(idx, '🎁')} Выбран подарок</b>\n\n"
             f"<b>{price} {E_STAR}</b>\n\n"
-            f"{EMOJI['wallet']} Баланс: {balance_stars} {E_STAR}</b>")
+            f"{EMOJI['wallet']} Баланс: {balance_stars} {E_STAR}")
 
     try:
         await callback.message.edit_text(text, parse_mode="HTML", reply_markup=kb)
@@ -3342,7 +3342,7 @@ async def gift_select(callback: CallbackQuery, state: FSMContext):
     emoji_char = emoji_fb[idx] if idx < len(emoji_fb) else "🎁"
     text = (f"<b>{emoji_char} Выбран подарок</b>\n\n"
             f"<b>{price} {E_STAR}</b>\n\n"
-            f"{EMOJI['wallet']} Баланс: {balance_stars} {E_STAR}</b>")
+            f"{EMOJI['wallet']} Баланс: {balance_stars} {E_STAR}")
 
     try:
         await callback.message.edit_text(text, parse_mode="HTML", reply_markup=kb)
