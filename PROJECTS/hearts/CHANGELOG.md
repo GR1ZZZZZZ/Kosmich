@@ -1,5 +1,7 @@
 # Hearts Project Change Log
 
+- sponsors_core pool_metrics earned_est now all-time estimate (subscription events + uncovered active subs) instead of current-subs-only — sponsor "Заработано" no longer shows ~0 for services without API totals.
+
 - Admin overview slimmed to key metrics: users(+24h), total throws, user earnings (gifts+promo), deposits, payouts, sponsor earnings, admin profit, total subscriptions. Removed top_rewards_log from stats (feature dropped). Added "Реклама" stub button + admin_ads handler in both admin menus.
 
 **2026-12-13: Flowly sponsor adapter + stats in admin panels**

@@ -5610,37 +5610,24 @@ async def _money_stats() -> dict:
         piggy_participants = await one("SELECT COUNT(DISTINCT user_id) FROM piggy_contrib WHERE clawed=0")
         piggy_tickets_total = await one("SELECT COUNT(*) FROM piggy_contrib WHERE clawed=0")
 
-    # Доход владельца — факт revenue по ВСЕМ событиям подписок tasks-бота
-    # (subscription_events покрывает и отписавшихся, в отличие от user_subscriptions).
-    revenue_usd = 0.0
-    rev_by_src: dict[str, float] = {}
+    # Доход владельца — события подписок tasks-бота. Факт revenue есть не у
+    # всех адаптеров, поэтому events_revenue_usd добирает оценку по цене задания.
+    from sponsors_core.stats import events_revenue_usd
+    try:
+        revenue_usd, rev_by_src = await events_revenue_usd("tasks")
+    except Exception as e:
+        print(f"owner revenue calc failed: {e}")
+        revenue_usd, rev_by_src = 0.0, {}
     total_subs = 0
     try:
         from sponsors_core import db as sdb
         async with aiosqlite.connect(sdb.DB_PATH) as sdb_conn:
             cur = await sdb_conn.execute(
-                "SELECT source, COALESCE(SUM(revenue),0) FROM subscription_events "
-                "WHERE bot_name='tasks' AND action='subscribed' GROUP BY source")
-            rows = await cur.fetchall()
-            if not rows:
-                cur = await sdb_conn.execute(
-                    "SELECT source, COALESCE(SUM(revenue),0) FROM user_subscriptions "
-                    "WHERE bot_name='tasks' AND status='subscribed' GROUP BY source")
-                rows = await cur.fetchall()
-            for src, rev in rows:
-                if rev:
-                    try:
-                        usd = await pricing.to_usd(src, float(rev))
-                        revenue_usd += usd
-                        rev_by_src[src] = rev_by_src.get(src, 0.0) + usd
-                    except Exception:
-                        pass
-            cur = await sdb_conn.execute(
                 "SELECT COUNT(*) FROM subscription_events "
                 "WHERE bot_name='tasks' AND action='subscribed'")
             total_subs = (await cur.fetchone())[0] or 0
     except Exception as e:
-        print(f"owner revenue calc failed: {e}")
+        print(f"subs count failed: {e}")
 
     # Прибыль = доход от сервисов − все выплаты юзерам (paid + pending).
     # Начисленное, но невыведенное — обязательство, а не расход: ушедшие

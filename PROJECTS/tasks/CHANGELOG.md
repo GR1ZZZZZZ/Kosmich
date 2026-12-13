@@ -1,5 +1,7 @@
 # tasks CHANGELOG
 
+- Fixed owner revenue/profit: subscription_events.revenue is only filled by some adapters (mgram/traffy/trafsly), so profit showed ~0. New sponsors_core.stats.events_revenue_usd() estimates revenue per subscribed event via sponsors.reward/native_price when actual revenue missing; _money_stats uses it. pool_metrics earned_est now all-time estimate (events + uncovered active subs) instead of current-subs-only sum.
+
 - Admin dashboard now shows only key metrics (users, subscriptions, user earnings, payouts, admin profit); detailed money stats moved to new "Финансы" section (admin_finance), added "Реклама" stub button (admin_ads, in development). Shared _money_stats() feeds both screens.
 
 - Admin dashboard simplified: only 4 money tables — revenue by sponsor source (per-source names), user earnings (tasks/ref/piggy), withdrawals (totals + per method), owner profit (sponsor revenue 100% - paid - pending).
