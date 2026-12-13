@@ -21,12 +21,10 @@ import os
 import aiosqlite
 import aiohttp
 
-from pathlib import Path
-
 from ..base import BaseAdapter
 from ..models import SubscriptionEvent
 from . import register
-from .traffy import _usd_rub_rate, _BOT_DB
+from .traffy import _usd_rub_rate
 
 logger = logging.getLogger("sponsors.linkni")
 
@@ -114,22 +112,35 @@ class LinkniAdapter(BaseAdapter):
 
     async def get_stats(self, date: str | None = None) -> dict:
         """Оценка заработка: $0.006 за подписку (тариф Linkni) × курс ЦБ.
-        Считаем фактически выданные награды: subscription_stats(type='linkni',
-        action='completed') в users.db конкретного бота — это дедупленная
-        правда (вебхук и api-check пишут дубли в subscription_events)."""
+        Считаем подтверждённые подписки из sponsors.db — ботонезависимо
+        (tasks не пишет локальную subscription_stats, поэтому старый
+        подсчёт через _BOT_DB давал 0)."""
+        from ..db import DB_PATH
         bot = (self.cfg.get("bot_name") or "").lower()
         subs = 0
-        db_file = _BOT_DB.get(bot)
-        if db_file:
-            path = Path(__file__).resolve().parents[2] / "data" / db_file
-            try:
-                async with aiosqlite.connect(path) as d:
-                    cur = await d.execute(
-                        "SELECT COUNT(*) FROM subscription_stats "
-                        "WHERE type='linkni' AND action='completed'")
-                    subs = (await cur.fetchone())[0] or 0
-            except Exception:
-                logger.exception("linkni get_stats count failed (bot=%s)", bot)
+        try:
+            async with aiosqlite.connect(DB_PATH) as d:
+                await d.execute("PRAGMA busy_timeout=5000")
+                cur = await d.execute(
+                    """SELECT COUNT(*) FROM (
+                         SELECT user_id, sponsor_id FROM subscription_events
+                          WHERE source='linkni' AND bot_name=?
+                            AND action IN ('subscribed','no_sponsors')
+                            AND sponsor_id IS NOT NULL
+                         UNION
+                         SELECT user_id, sponsor_id FROM user_subscriptions
+                          WHERE source='linkni' AND bot_name=? AND status='subscribed')""",
+                    (bot, bot))
+                subs = (await cur.fetchone())[0] or 0
+                cur = await d.execute(
+                    """SELECT COUNT(*) FROM subscription_events
+                       WHERE source='linkni' AND bot_name=?
+                         AND action IN ('subscribed','no_sponsors')
+                         AND sponsor_id IS NULL""",
+                    (bot,))
+                subs += (await cur.fetchone())[0] or 0
+        except Exception:
+            logger.exception("linkni get_stats count failed (bot=%s)", bot)
         rate = 0.0
         try:
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as sess:

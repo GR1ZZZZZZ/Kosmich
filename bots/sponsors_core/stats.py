@@ -144,7 +144,16 @@ async def pool_metrics(bot_name: str) -> dict:
         for src, _uid, _sid, rev in est_usubs:
             amt = num(rev) or pricing.native_price(src or "", 0.0)
             est_by_src[src or "?"] = est_by_src.get(src or "?", 0.0) + amt
+        # earned_est исторически в ₽: USD-источники (traffy/linkni/botohub-usd)
+        # конвертируем, иначе оценка занижена в ~80 раз.
+        rate = 0.0
+        try:
+            rate = await pricing._usd_rub()
+        except Exception:
+            pass
         for src, total in est_by_src.items():
+            if rate and pricing.source_ccy(src) == "USD":
+                total *= rate
             slot(src)["earned_est"] += total
 
         # «Выдано» = реально показанные спонсоры (sponsor_shown), а не все

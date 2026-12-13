@@ -2,6 +2,8 @@
 
 ## Made Changes — admin stats: removed all delta metrics (2026-12-06)
 
+- Sponsor earnings audit: linkni get_stats now counts subs from sponsors.db (was local subscription_stats via _BOT_DB which lacks "tasks" and is empty for bots not writing it) — linkni earned no longer 0. pool_metrics earned_est now converts USD-ccy sources (traffy/linkni/botohub-usd-mode) to RUB so estimates are not ~80x understated.
+
 - sponsors_core pool_metrics earned_est now all-time estimate (subscription events + uncovered active subs) instead of current-subs-only — sponsor "Заработано" no longer shows ~0 for services without API totals.
 
 - Admin overview slimmed to key metrics (bilingual): users(+24h/online), circles/views/likes/dislikes, user earnings (task rewards+refs), finance (topups/sponsor earnings/author payouts/profit), total subscriptions. Added TEXTS keys k_likes/k_dislikes/k_sec_earned/k_reklama/k_ads_wip (ru+en), "Реклама" button in both admin menus + admin_ads stub handler. Removed dead duplicate admin_overview_callback.

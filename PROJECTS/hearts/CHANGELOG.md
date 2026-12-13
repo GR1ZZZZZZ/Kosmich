@@ -1,5 +1,7 @@
 # Hearts Project Change Log
 
+- Sponsor earnings audit: linkni get_stats now counts subs from sponsors.db (was local subscription_stats via _BOT_DB which lacks "tasks" and is empty for bots not writing it) — linkni earned no longer 0. pool_metrics earned_est now converts USD-ccy sources (traffy/linkni/botohub-usd-mode) to RUB so estimates are not ~80x understated.
+
 - sponsors_core pool_metrics earned_est now all-time estimate (subscription events + uncovered active subs) instead of current-subs-only — sponsor "Заработано" no longer shows ~0 for services without API totals.
 
 - Admin overview slimmed to key metrics: users(+24h), total throws, user earnings (gifts+promo), deposits, payouts, sponsor earnings, admin profit, total subscriptions. Removed top_rewards_log from stats (feature dropped). Added "Реклама" stub button + admin_ads handler in both admin menus.
