@@ -198,59 +198,6 @@ async def pool_metrics(bot_name: str) -> dict:
     return {"total": total, "by_source": by_source}
 
 
-async def events_revenue_usd(bot_name: str) -> tuple[float, dict[str, float]]:
-    """Доход от спонсоров по событию подписки, в USD.
-
-    subscription_events.revenue заполнен только у части адаптеров
-    (mgram/traffy/trafsly); у остальных берём цену задания
-    (sponsors.reward -> pricing.native_price -> pricing.to_usd).
-    Активные подписки без события 'subscribed' учитываются один раз.
-    """
-    from . import pricing
-
-    async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("PRAGMA busy_timeout=5000")
-        cur = await db.execute(
-            """SELECT user_id, sponsor_id, source, revenue
-               FROM subscription_events
-               WHERE bot_name = ? AND action = 'subscribed'""",
-            (bot_name,))
-        events = await cur.fetchall()
-        cur = await db.execute(
-            """SELECT us.user_id, us.sponsor_id, us.source, us.revenue, s.reward
-               FROM user_subscriptions us
-               LEFT JOIN sponsors s ON s.id = us.sponsor_id
-               WHERE us.bot_name = ? AND us.status = 'subscribed'""",
-            (bot_name,))
-        usubs = await cur.fetchall()
-        # reward для событий (sponsor_id -> sponsors.reward)
-        cur = await db.execute("SELECT id, reward FROM sponsors")
-        rewards = {i: r for i, r in await cur.fetchall()}
-
-    event_keys = set()
-    rows = []
-    for uid, sid, src, rev in events:
-        event_keys.add((uid, sid))
-        rows.append((src, num(rev), rewards.get(sid)))
-    for uid, sid, src, rev, rw in usubs:
-        if (uid, sid) in event_keys:
-            continue
-        rows.append((src, num(rev) or num(rw), rw if num(rev) else None))
-
-    by_src: dict[str, float] = {}
-    total = 0.0
-    for src, amt_native, rw in rows:
-        if amt_native <= 0:
-            amt_native = pricing.native_price(src or "", num(rw))
-        usd = await pricing.to_usd(src or "", amt_native)
-        if usd <= 0:
-            continue
-        key = src or "?"
-        by_src[key] = by_src.get(key, 0.0) + usd
-        total += usd
-    return total, by_src
-
-
 async def sponsors_earned(si, bot_name: str) -> dict[str, float]:
     """All-time заработок по каждому спонсорскому сервису в ₽ (per-bot).
 

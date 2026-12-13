@@ -5610,15 +5610,20 @@ async def _money_stats() -> dict:
         piggy_participants = await one("SELECT COUNT(DISTINCT user_id) FROM piggy_contrib WHERE clawed=0")
         piggy_tickets_total = await one("SELECT COUNT(*) FROM piggy_contrib WHERE clawed=0")
 
-    # Доход владельца — события подписок tasks-бота. Факт revenue есть не у
-    # всех адаптеров, поэтому events_revenue_usd добирает оценку по цене задания.
-    from sponsors_core.stats import events_revenue_usd
+    # Доход владельца — sponsors_earned (API all-time totals, fallback earned_est),
+    # в ₽ -> USD. Тот же источник, что в разделе Спонсоры.
+    from sponsors_core.stats import sponsors_earned
+    revenue_usd = 0.0
+    rev_by_src: dict[str, float] = {}
+    total_subs = 0
     try:
-        revenue_usd, rev_by_src = await events_revenue_usd("tasks")
+        earned_map = await sponsors_earned(sponsor_integration, "tasks")
+        for src, rub in earned_map.items():
+            if rub and usd_rub:
+                rev_by_src[src] = rub / usd_rub
+                revenue_usd += rub / usd_rub
     except Exception as e:
         print(f"owner revenue calc failed: {e}")
-        revenue_usd, rev_by_src = 0.0, {}
-    total_subs = 0
     try:
         from sponsors_core import db as sdb
         async with aiosqlite.connect(sdb.DB_PATH) as sdb_conn:
