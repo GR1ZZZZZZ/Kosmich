@@ -15,6 +15,7 @@ import asyncio
 import json
 import logging
 import os
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Optional
@@ -39,6 +40,9 @@ class SponsorIntegration:
         self._pool_task: Optional[asyncio.Task] = None
         self._own_sponsors_cache: list[dict] = []
         self._adapters: list = []  # Store adapter instances for cleanup
+        # Cache for get_sponsors_for_user: {user_id: (timestamp, sponsors_list)}
+        self._sponsors_cache: dict[int, tuple[float, list[Sponsor]]] = {}
+        self._cache_ttl = 10.0  # seconds
 
     # ========== LIFECYCLE ==========
 
@@ -121,7 +125,13 @@ class SponsorIntegration:
 
     async def get_sponsors_for_user(self, user_id: int, chat_id: int, limit: int = 6,
                                     surface: str | None = "pool") -> list[Sponsor]:
-        """Получить спонсоров для юзера из всех внешних источников (issue_sponsors)."""
+        """Получить спонсоров для юзера из всех внешних источников (issue_sponsors).
+        Использует кэш с TTL для уменьшения вызовов внешних API."""
+        now = time.time()
+        cached = self._sponsors_cache.get(user_id)
+        if cached and (now - cached[0]) < self._cache_ttl:
+            return cached[1][:limit]
+
         service_lists = []
         per_service = []
         eligible = [ad for ad in self._adapters
@@ -168,6 +178,8 @@ class SponsorIntegration:
                     await db.record_shown(self.bot_name, user_id, sp.source, sp.url, surface)
             except Exception:
                 pass
+        # Cache the result
+        self._sponsors_cache[user_id] = (now, shown)
         return shown
 
     async def _filter_new_sponsors(self, user_id: int, sponsors: list[Sponsor]) -> list[Sponsor]:
