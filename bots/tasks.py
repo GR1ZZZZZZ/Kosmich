@@ -269,6 +269,73 @@ else:
 bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)
 dp = Dispatcher()
 
+# --- Activity tracking + ban (middleware) ---
+_seen_cache: dict[int, float] = {}
+_ban_cache: dict[int, tuple[bool, float]] = {}
+
+
+async def _touch_last_seen(user_id: int) -> None:
+    now = time.time()
+    if now - _seen_cache.get(user_id, 0) < 60:
+        return
+    _seen_cache[user_id] = now
+    try:
+        async with connect_db() as db:
+            await db.execute("UPDATE users SET last_seen=? WHERE user_id=?",
+                             (int(now), user_id))
+            await db.commit()
+    except Exception:
+        pass
+
+
+async def _is_banned(user_id: int) -> bool:
+    now = time.time()
+    hit = _ban_cache.get(user_id)
+    if hit and now - hit[1] < 300:
+        return hit[0]
+    banned = False
+    try:
+        async with connect_db() as db:
+            cur = await db.execute("SELECT is_banned FROM users WHERE user_id=?", (user_id,))
+            row = await cur.fetchone()
+            banned = bool(row and row[0])
+    except Exception:
+        pass
+    _ban_cache[user_id] = (banned, now)
+    return banned
+
+
+class _GuardMiddleware:
+    """Бан блокирует все апдейты; активность пишется в users.last_seen (троттлинг 60с)."""
+
+    async def __call__(self, handler, event, data):
+        user = data.get("event_from_user")
+        if user:
+            if await _is_banned(user.id):
+                try:
+                    if hasattr(event, "answer"):
+                        kw = {"show_alert": True} if hasattr(event, "message") else {}
+                        await event.answer("Вы заблокированы.", **kw)
+                except Exception:
+                    pass
+                return
+            await _touch_last_seen(user.id)
+        return await handler(event, data)
+
+
+try:
+    from aiogram import BaseMiddleware
+
+    class _Mw(BaseMiddleware):
+        async def __call__(self, handler, event, data):
+            return await _GuardMiddleware()(handler, event, data)
+
+    _guard = _Mw()
+    dp.message.middleware(_guard)
+    dp.callback_query.middleware(_guard)
+except Exception:
+    pass
+
 # Database paths - configurable via env for deployment (Amvera, etc.)
 DB_PATH = Path(os.getenv("DB_PATH_TASKS", "data/tasks_users.db"))
 ASSETS_DIR = Path(__file__).parent / "assets"
@@ -320,6 +387,10 @@ async def init_db():
             await db.execute("ALTER TABLE users ADD COLUMN held_balance REAL DEFAULT 0")
         if "ref_code" not in cols:
             await db.execute("ALTER TABLE users ADD COLUMN ref_code TEXT")
+        if "last_seen" not in cols:
+            await db.execute("ALTER TABLE users ADD COLUMN last_seen INTEGER DEFAULT 0")
+        if "is_banned" not in cols:
+            await db.execute("ALTER TABLE users ADD COLUMN is_banned INTEGER DEFAULT 0")
         
         await db.execute("""
         CREATE TABLE IF NOT EXISTS credits (
@@ -403,6 +474,9 @@ async def init_db():
                 "SELECT event_id,user_id,url,amount_usd,clawed,created_at "
                 "FROM piggy_contrib_old")
             await db.execute("DROP TABLE piggy_contrib_old")
+        pcols = {r[1] for r in await (await db.execute("PRAGMA table_info(piggy_contrib)")).fetchall()}
+        if "kind" not in pcols:
+            await db.execute("ALTER TABLE piggy_contrib ADD COLUMN kind TEXT DEFAULT ''")
         await db.execute("""
         CREATE TABLE IF NOT EXISTS piggy_winners (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -4050,7 +4124,7 @@ async def _piggy_current():
     return None
 
 
-async def _piggy_add(uid: int, url: str, share: float) -> None:
+async def _piggy_add(uid: int, url: str, share: float, kind: str = "") -> None:
     if share <= 0:
         return
     ev = await _piggy_current()
@@ -4060,8 +4134,8 @@ async def _piggy_add(uid: int, url: str, share: float) -> None:
     amt = share * _piggy_share(month)
     async with connect_db() as db:
         cur = await db.execute(
-            "INSERT OR IGNORE INTO piggy_contrib(event_id,user_id,url,amount_usd,created_at) "
-            "VALUES(?,?,?,?,?)", (ev[0], uid, url, amt, int(time.time())))
+            "INSERT OR IGNORE INTO piggy_contrib(event_id,user_id,url,amount_usd,created_at,kind) "
+            "VALUES(?,?,?,?,?,?)", (ev[0], uid, url, amt, int(time.time()), kind))
         if cur.rowcount:
             await db.execute(
                 "UPDATE piggy_events SET pool_usd=pool_usd+? WHERE id=?", (amt, ev[0]))
@@ -5150,21 +5224,21 @@ async def _credit_sub(uid: int, source: str, url: str, revenue: float,
             await db.execute("UPDATE users SET balance = balance + ? WHERE user_id=?", (share, uid))
         else:
             await db.execute("UPDATE users SET held_balance = held_balance + ? WHERE user_id=?", (share, uid))
-        piggy = [(uid, share)]
+        piggy = [(uid, share, "task")]
         for lvl, rid in chain:
             amt = share * REF_PCTS[lvl]
             await db.execute(
                 "INSERT INTO credits (user_id, amount_usd, kind, level, url, from_user_id, "
                 "status, release_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
                 (rid, amt, "ref", lvl, url, uid, status, release_at, now))
-            piggy.append((rid, amt))
+            piggy.append((rid, amt, "ref"))
             if instant:
                 await db.execute("UPDATE users SET ref_balance = ref_balance + ? WHERE user_id=?", (amt, rid))
             else:
                 await db.execute("UPDATE users SET ref_held = ref_held + ? WHERE user_id=?", (amt, rid))
         await db.commit()
-    for pid, pamt in piggy:
-        await _piggy_add(pid, url, pamt)
+    for pid, pamt, pkind in piggy:
+        await _piggy_add(pid, url, pamt, pkind)
 
 
 async def _claw_sub(uid: int, source: str, url: str) -> None:
@@ -5445,85 +5519,105 @@ def _clickable_name(user_id: int, full_name: str | None, username: str | None) -
     return f'<a href="tg://user?id={user_id}"><b>{clean}</b></a>'
 
 
-@dp.message(Command("stats"))
-async def cmd_stats(message: Message):
-    """Главная админ-панель /stats."""
-    if message.from_user.id != ADMIN_ID:
-        return
-    
+WD_METHOD_NAMES = {
+    "stars": "Звёзды (fragment)",
+    "gifts": "Подарки",
+    "cryptobot": "CryptoBot",
+    "xrocket": "xRocket",
+}
+
+
+async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
+    """Собирает HTML и клавиатуру главного админ-дашборда."""
     usd_rub = await _get_usd_rub_rate()
     now = int(time.time())
     day_ago = now - 86400
-    
+    week_ago = now - 604800
+    month_ago = now - 2592000
+
     async with connect_db() as db:
-        # Основные метрики
-        cur = await db.execute("SELECT COUNT(*) FROM users")
-        total_users = (await cur.fetchone())[0] or 0
-        
-        cur = await db.execute("SELECT COUNT(*) FROM users WHERE currency IS NULL OR currency = ''")
-        no_currency = (await cur.fetchone())[0] or 0
-        
-        cur = await db.execute("SELECT COUNT(*) FROM users WHERE currency = 'usdt'")
-        usdt_users = (await cur.fetchone())[0] or 0
-        
-        cur = await db.execute("SELECT COUNT(*) FROM users WHERE currency = 'stars'")
-        stars_users = (await cur.fetchone())[0] or 0
-        
-        cur = await db.execute("SELECT COUNT(*) FROM users WHERE created_at >= ?", (day_ago,))
-        new_24h = (await cur.fetchone())[0] or 0
-        
-        # Подписки
-        cur = await db.execute("SELECT COUNT(*) FROM credits WHERE kind='task' AND status != 'clawed' AND created_at >= ?", (day_ago,))
-        subs_24h = (await cur.fetchone())[0] or 0
-        
-        cur = await db.execute("SELECT COUNT(*) FROM credits WHERE kind='task' AND status != 'clawed'")
-        total_subs = (await cur.fetchone())[0] or 0
-        
-        cur = await db.execute("SELECT COUNT(DISTINCT user_id) FROM credits WHERE kind='task' AND status != 'clawed'")
-        unique_sub_users = (await cur.fetchone())[0] or 0
-        
-        # Заработок пользователей (все виды): как в help — всё, что не снято (clawed),
-        # включая суммы на удержании (held)
-        cur = await db.execute("SELECT SUM(amount_usd) FROM credits WHERE status != 'clawed'")
-        users_earned_usd = (await cur.fetchone())[0] or 0.0
-        
-        cur = await db.execute("SELECT SUM(amount_usd) FROM credits WHERE kind='task' AND status != 'clawed'")
-        task_earned = (await cur.fetchone())[0] or 0.0
-        
-        cur = await db.execute("SELECT SUM(amount_usd) FROM credits WHERE kind='ref' AND status != 'clawed'")
-        ref_earned = (await cur.fetchone())[0] or 0.0
-        
-        cur = await db.execute("SELECT SUM(amount_usd) FROM credits WHERE kind='piggy' AND status != 'clawed'")
-        piggy_earned = (await cur.fetchone())[0] or 0.0
-        
-        # Выводы
-        cur = await db.execute("SELECT SUM(amount_usd) FROM withdrawals WHERE status='paid'")
-        total_withdrawn_usd = (await cur.fetchone())[0] or 0.0
-        
+        async def one(q, p=()):
+            cur = await db.execute(q, p)
+            return (await cur.fetchone())[0] or 0
+
+        total_users = await one("SELECT COUNT(*) FROM users")
+        no_currency = await one("SELECT COUNT(*) FROM users WHERE currency IS NULL OR currency = ''")
+        usdt_users = await one("SELECT COUNT(*) FROM users WHERE currency = 'usdt'")
+        stars_users = await one("SELECT COUNT(*) FROM users WHERE currency = 'stars'")
+        new_24h = await one("SELECT COUNT(*) FROM users WHERE created_at >= ?", (day_ago,))
+
+        # Онлайн по last_seen (middleware)
+        online_5m = await one("SELECT COUNT(*) FROM users WHERE last_seen >= ?", (now - 300,))
+        online_24h = await one("SELECT COUNT(*) FROM users WHERE last_seen >= ?", (day_ago,))
+        online_7d = await one("SELECT COUNT(*) FROM users WHERE last_seen >= ?", (week_ago,))
+        online_30d = await one("SELECT COUNT(*) FROM users WHERE last_seen >= ?", (month_ago,))
+
+        # Активные — выполнили хотя бы 1 задание
+        active_total = await one(
+            "SELECT COUNT(DISTINCT user_id) FROM credits WHERE kind='task' AND status != 'clawed'")
+        active_24h = await one(
+            "SELECT COUNT(DISTINCT user_id) FROM credits WHERE kind='task' AND status != 'clawed' AND created_at >= ?",
+            (day_ago,))
+
+        task_earned = await one(
+            "SELECT COALESCE(SUM(amount_usd),0) FROM credits WHERE kind='task' AND status != 'clawed'")
+        ref_earned = await one(
+            "SELECT COALESCE(SUM(amount_usd),0) FROM credits WHERE kind='ref' AND status != 'clawed'")
+        piggy_earned = await one(
+            "SELECT COALESCE(SUM(amount_usd),0) FROM credits WHERE kind='piggy' AND status != 'clawed'")
+        users_earned_usd = await one(
+            "SELECT COALESCE(SUM(amount_usd),0) FROM credits WHERE status != 'clawed'")
+
+        total_withdrawn_usd = await one(
+            "SELECT COALESCE(SUM(amount_usd),0) FROM withdrawals WHERE status='paid'")
+        pending_wd_usd = await one(
+            "SELECT COALESCE(SUM(amount_usd),0) FROM withdrawals WHERE status='pending'")
+        pending_wd_cnt = await one(
+            "SELECT COUNT(*) FROM withdrawals WHERE status='pending'")
+
+        # Выводы по способам (4 метода)
+        wd_by_method = {}
+        cur = await db.execute(
+            "SELECT method, status, COUNT(*), COALESCE(SUM(amount_usd),0) "
+            "FROM withdrawals GROUP BY method, status")
+        for m, st, cnt, sm in await cur.fetchall():
+            d = wd_by_method.setdefault(m or "", {"paid_n": 0, "paid_usd": 0.0,
+                                                  "pend_n": 0, "pend_usd": 0.0})
+            if st == "paid":
+                d["paid_n"] += cnt
+                d["paid_usd"] += sm or 0.0
+            elif st == "pending":
+                d["pend_n"] += cnt
+                d["pend_usd"] += sm or 0.0
+
+        # Обязательства перед юзерами
+        held_total = await one(
+            "SELECT COALESCE(SUM(held_balance + ref_held),0) FROM users")
+        avail_total = await one(
+            "SELECT COALESCE(SUM(balance + ref_balance),0) FROM users")
+
         # Piggy stats
-        cur = await db.execute("SELECT COUNT(*) FROM piggy_events WHERE status='finished'")
-        finished_piggies = (await cur.fetchone())[0] or 0
-        
-        cur = await db.execute("SELECT SUM(pool_usd) FROM piggy_events WHERE status='finished'")
-        total_piggy_pool = (await cur.fetchone())[0] or 0.0
-        
-        cur = await db.execute("SELECT COUNT(DISTINCT user_id) FROM piggy_contrib WHERE clawed=0")
-        piggy_participants = (await cur.fetchone())[0] or 0
-        
-        # Tickets breakdown
-        cur = await db.execute("SELECT COUNT(*), SUM(amount_usd) FROM piggy_contrib WHERE clawed=0")
-        piggy_tickets_total, piggy_tickets_usd = await cur.fetchone() or (0, 0.0)
-        
-    # Доход владельца: факт revenue по подпискам tasks-бота из общей БД спонсоров
-    # (в валюте сервиса -> USD). Сервисы без факта revenue в сумму не входят.
+        finished_piggies = await one("SELECT COUNT(*) FROM piggy_events WHERE status='finished'")
+        total_piggy_pool = await one("SELECT COALESCE(SUM(pool_usd),0) FROM piggy_events WHERE status='finished'")
+        piggy_participants = await one("SELECT COUNT(DISTINCT user_id) FROM piggy_contrib WHERE clawed=0")
+        piggy_tickets_total = await one("SELECT COUNT(*) FROM piggy_contrib WHERE clawed=0")
+
+    # Доход владельца — факт revenue по ВСЕМ событиям подписок tasks-бота
+    # (subscription_events покрывает и отписавшихся, в отличие от user_subscriptions).
     revenue_usd = 0.0
     try:
         from sponsors_core import db as sdb
         async with aiosqlite.connect(sdb.DB_PATH) as sdb_conn:
             cur = await sdb_conn.execute(
-                "SELECT source, COALESCE(SUM(revenue),0) FROM user_subscriptions "
-                "WHERE bot_name='tasks' AND status='subscribed' GROUP BY source")
-            for src, rev in await cur.fetchall():
+                "SELECT source, COALESCE(SUM(revenue),0) FROM subscription_events "
+                "WHERE bot_name='tasks' AND action='subscribed' GROUP BY source")
+            rows = await cur.fetchall()
+            if not rows:
+                cur = await sdb_conn.execute(
+                    "SELECT source, COALESCE(SUM(revenue),0) FROM user_subscriptions "
+                    "WHERE bot_name='tasks' AND status='subscribed' GROUP BY source")
+                rows = await cur.fetchall()
+            for src, rev in rows:
                 if rev:
                     try:
                         revenue_usd += await pricing.to_usd(src, float(rev))
@@ -5531,57 +5625,85 @@ async def cmd_stats(message: Message):
                         pass
     except Exception as e:
         print(f"owner revenue calc failed: {e}")
-    profit_usd = revenue_usd - users_earned_usd
+
+    # Прибыль = доход от сервисов − все выплаты юзерам (paid + pending).
+    # Начисленное, но невыведенное — обязательство, а не расход: ушедшие
+    # без вывода юзеры оставляют деньги владельцу.
+    profit_usd = revenue_usd - total_withdrawn_usd - pending_wd_usd
     profit_rub = profit_usd * usd_rub
-    
-    # Формируем дашборд
+
     rows_main = [
         _adm_row(f"{EMOJI['user']} Всего пользователей", f"{total_users:,}"),
         _adm_row(f"{EMOJI['refresh']} Новые за 24ч", f"{new_24h:,}"),
         _adm_row(f"{EMOJI['robot']} Без валюты (боты)", f"{no_currency:,}"),
-        _adm_row(f"{EMOJI['wallet']} USDT", f"{usdt_users:,}"),
-        _adm_row(f"{EMOJI['star']} Stars", f"{stars_users:,}"),
+        _adm_row(f"{EMOJI['wallet']} USDT / Stars", f"{usdt_users:,} / {stars_users:,}"),
+        _adm_row(f"{EMOJI['eyes']} Онлайн 5м / 24ч", f"{online_5m:,} / {online_24h:,}"),
+        _adm_row(f"{EMOJI['clock']} Онлайн 7д / 30д", f"{online_7d:,} / {online_30d:,}"),
+        _adm_row(f"{EMOJI['check']} Активные (≥1 задание)", f"{active_total:,} (24ч: {active_24h:,})"),
     ]
-    
+
     rows_earnings = [
         _adm_row(f"{EMOJI['tasks']} Задания", f"${task_earned:,.2f}"),
         _adm_row(f"{EMOJI['group']} Рефералка", f"${ref_earned:,.2f}"),
         _adm_row(f"{EMOJI['piggy']} Копилка", f"${piggy_earned:,.2f}"),
         _adm_row(f"{EMOJI['money']} Итого пользователям", f"${users_earned_usd:,.2f}"),
-        _adm_row(f"{EMOJI['card']} Выводы (paid)", f"${total_withdrawn_usd:,.2f}"),
+        _adm_row(f"{EMOJI['card']} Выводы paid / pending", f"${total_withdrawn_usd:,.2f} / ${pending_wd_usd:,.2f} ({pending_wd_cnt})"),
         _adm_row(f"{EMOJI['briefcase']} Доход (факт от сервисов)", f"${revenue_usd:,.2f}"),
     ]
-    
+
     rows_profit = [
-        _adm_row(f"{EMOJI['growth']} Прибыль (доход − пользователям)", f"${profit_usd:,.2f} ({profit_rub:,.0f}₽)"),
+        _adm_row(f"{EMOJI['briefcase']} Доход от сервисов", f"${revenue_usd:,.2f}"),
+        _adm_row(f"{EMOJI['card']} Выплачено юзерам", f"-${total_withdrawn_usd:,.2f}"),
+        _adm_row(f"{EMOJI['clock']} В заявках на вывод", f"-${pending_wd_usd:,.2f}"),
+        _adm_row(f"{EMOJI['growth']} Прибыль (доход − выплаты)", f"${profit_usd:,.2f} ({profit_rub:,.0f}₽)"),
+        _adm_row(f"{EMOJI['note']} Начислено юзерам всего", f"${users_earned_usd:,.2f}"),
+        _adm_row(f"{EMOJI['clock']} На холде / доступно", f"${held_total:,.2f} / ${avail_total:,.2f}"),
     ]
-    
+
+    rows_wd = []
+    for m in ("stars", "gifts", "cryptobot", "xrocket"):
+        d = wd_by_method.get(m)
+        if not d or not (d["paid_n"] or d["pend_n"]):
+            continue
+        rows_wd.append(_adm_row(
+            f"{EMOJI['money']} {WD_METHOD_NAMES.get(m, m)}",
+            f"{d['paid_n']} опл. ${d['paid_usd']:,.2f} | {d['pend_n']} заявок ${d['pend_usd']:,.2f}"))
+    other = {m: d for m, d in wd_by_method.items() if m and m not in WD_METHOD_NAMES}
+    for m, d in other.items():
+        rows_wd.append(_adm_row(
+            f"{EMOJI['money']} {m}",
+            f"{d['paid_n']} опл. ${d['paid_usd']:,.2f} | {d['pend_n']} заявок ${d['pend_usd']:,.2f}"))
+    if not rows_wd:
+        rows_wd = [_adm_row("Выводы", "пока нет")]
+
     rows_piggy = [
         _adm_row(f"{EMOJI['note']} Завершено копилок", f"{finished_piggies}"),
         _adm_row(f"{EMOJI['gift']} Общий призовой фонд", f"${total_piggy_pool:,.2f}"),
         _adm_row(f"{EMOJI['group']} Участников", f"{piggy_participants:,}"),
         _adm_row(f"{EMOJI['sparkles']} Всего билетов", f"{piggy_tickets_total:,}"),
     ]
-    
+
     html = (
         '<img src="tg://photo?id=adm"/><br>'
         f'<h1>{EMOJI["chart"]} FLOWLY Admin Dashboard</h1><br>'
         f'<blockquote>{EMOJI["note"]} <b>Курс:</b> 1$ = {usd_rub:.2f}₽ | {EMOJI["clock"]} {time.strftime("%d.%m.%Y %H:%M", time.localtime(now))}</blockquote><br>'
-        
-        f'{EMOJI["user"]} <b>Пользователи</b>'
+
+        f'{EMOJI["user"]} <b>Пользователи и активность</b>'
         f'<table striped compact>' + "".join(rows_main) + '</table><br>'
-        
+
         f'{EMOJI["money"]} <b>Заработок пользователей</b>'
         f'<table striped compact>' + "".join(rows_earnings) + '</table><br>'
-        
+
         f'{EMOJI["growth"]} <b>ИТОГО: Прибыль владельца</b>'
         f'<table striped compact>' + "".join(rows_profit) + '</table><br>'
-        
+
+        f'{EMOJI["card"]} <b>Выводы по способам</b>'
+        f'<table striped compact>' + "".join(rows_wd) + '</table><br>'
+
         f'{EMOJI["piggy"]} <b>Копилка</b>'
         f'<table striped compact>' + "".join(rows_piggy) + '</table>'
     )
-    
-    # Главное меню кнопок
+
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [
             InlineKeyboardButton(text="Пользователи", callback_data="admin_users", icon_custom_emoji_id="5348085180965888383"),
@@ -5603,13 +5725,19 @@ async def cmd_stats(message: Message):
             InlineKeyboardButton(text="Обновить", callback_data="admin_stats_main", icon_custom_emoji_id="5348235921433080508"),
         ],
     ])
-    
-    # Use rich message with edit capability
-    from aiogram.types import InputRichMessage, InputRichMessageMedia, InputMediaPhoto
+    return html, kb
+
+
+@dp.message(Command("stats"))
+async def cmd_stats(message: Message):
+    """Главная админ-панель /stats."""
+    if message.from_user.id != ADMIN_ID:
+        return
+    html, kb = await _admin_dash()
+    from aiogram.types import InputRichMessageMedia, InputMediaPhoto
     rich = InputRichMessage(
         html=_rh(html),
         media=[InputRichMessageMedia(id="adm", media=InputMediaPhoto(media=HELP_PHOTO_FID))])
-    
     sent = await bot.send_rich_message(message.chat.id, rich, reply_markup=kb)
     await _set_main(message.from_user.id, sent.message_id)
 
@@ -5617,11 +5745,15 @@ async def cmd_stats(message: Message):
 # Admin callback handlers
 @dp.callback_query(F.data == "admin_stats_main")
 async def admin_stats_main(callback: CallbackQuery):
-    """Refresh main dashboard."""
+    """Refresh main dashboard — редактирует текущее сообщение."""
     if callback.from_user.id != ADMIN_ID:
         await callback.answer("Нет доступа", show_alert=True)
         return
-    await cmd_stats(callback.message)
+    html, kb = await _admin_dash()
+    from aiogram.types import InputRichMessageMedia, InputMediaPhoto
+    await _rich_edit(
+        callback, html, kb,
+        media=[InputRichMessageMedia(id="adm", media=InputMediaPhoto(media=HELP_PHOTO_FID))])
     _answer_soon(callback)
 
 
@@ -5658,17 +5790,30 @@ async def admin_users(callback: CallbackQuery):
         
         cur = await db.execute("SELECT COUNT(*) FROM users WHERE currency = 'stars'")
         stars = (await cur.fetchone())[0] or 0
-        
-        # Активные (сделавшие хотя бы 1 подписку)
+
+        # Активные (сделавшие хотя бы 1 задание)
         cur = await db.execute("SELECT COUNT(DISTINCT user_id) FROM credits WHERE kind='task' AND status != 'clawed'")
         active_total = (await cur.fetchone())[0] or 0
-        
+
         cur = await db.execute("SELECT COUNT(DISTINCT user_id) FROM credits WHERE kind='task' AND status != 'clawed' AND created_at >= ?", (day_ago,))
         active_24h = (await cur.fetchone())[0] or 0
-        
+
         cur = await db.execute("SELECT COUNT(DISTINCT user_id) FROM credits WHERE kind='task' AND status != 'clawed' AND created_at >= ?", (week_ago,))
         active_7d = (await cur.fetchone())[0] or 0
-        
+
+        cur = await db.execute("SELECT COUNT(DISTINCT user_id) FROM credits WHERE kind='task' AND status != 'clawed' AND created_at >= ?", (month_ago,))
+        active_30d = (await cur.fetchone())[0] or 0
+
+        # Онлайн по last_seen: любая кнопка/команда обновляет метку (middleware)
+        cur = await db.execute("SELECT COUNT(*) FROM users WHERE last_seen >= ?", (now - 300,))
+        online_5m = (await cur.fetchone())[0] or 0
+        cur = await db.execute("SELECT COUNT(*) FROM users WHERE last_seen >= ?", (day_ago,))
+        online_24h = (await cur.fetchone())[0] or 0
+        cur = await db.execute("SELECT COUNT(*) FROM users WHERE last_seen >= ?", (week_ago,))
+        online_7d = (await cur.fetchone())[0] or 0
+        cur = await db.execute("SELECT COUNT(*) FROM users WHERE last_seen >= ?", (month_ago,))
+        online_30d = (await cur.fetchone())[0] or 0
+
         # По языкам (если есть колонка)
         lang_stats = []
         try:
@@ -5676,18 +5821,23 @@ async def admin_users(callback: CallbackQuery):
             lang_stats = await cur.fetchall()
         except Exception:
             pass
-    
+
     rows_main = [
         _adm_row(f"{EMOJI['user']} Всего", f"{total:,}"),
-        _adm_row(f"{EMOJI['refresh']} 24ч / 7д / 30д", f"{new_24h:,} / {new_7d:,} / {new_30d:,}"),
+        _adm_row(f"{EMOJI['refresh']} Новые 24ч / 7д / 30д", f"{new_24h:,} / {new_7d:,} / {new_30d:,}"),
         _adm_row(f"{EMOJI['robot']} Боты (нет валюты)", f"{bots:,}"),
         _adm_row(f"{EMOJI['wallet']} Люди USDT", f"{usdt:,}"),
         _adm_row(f"{EMOJI['star']} Люди Stars", f"{stars:,}"),
     ]
-    
+
     rows_active = [
-        _adm_row(f"{EMOJI['check']} Активные (всего)", f"{active_total:,}"),
-        _adm_row(f"{EMOJI['clock']} Активные 24ч / 7д", f"{active_24h:,} / {active_7d:,}"),
+        _adm_row(f"{EMOJI['check']} Активные (≥1 задание)", f"{active_total:,}"),
+        _adm_row(f"{EMOJI['clock']} Активные 24ч / 7д / 30д", f"{active_24h:,} / {active_7d:,} / {active_30d:,}"),
+    ]
+
+    rows_online = [
+        _adm_row(f"{EMOJI['eyes']} Онлайн 5 мин", f"{online_5m:,}"),
+        _adm_row(f"{EMOJI['clock']} Онлайн 24ч / 7д / 30д", f"{online_24h:,} / {online_7d:,} / {online_30d:,}"),
     ]
     
     rows_langs = [_adm_row(lang.upper() if lang else "?", f"{cnt:,}") for lang, cnt in lang_stats] or [_adm_row("Нет данных", "")]
@@ -5699,9 +5849,12 @@ async def admin_users(callback: CallbackQuery):
         f'<b>Общее</b>'
         f'<table striped compact>' + "".join(rows_main) + '</table><br>'
         
-        f'<b>Активность (подписки)</b>'
+        f'<b>Активность (задания)</b>'
         f'<table striped compact>' + "".join(rows_active) + '</table><br>'
-        
+
+        f'<b>Онлайн (любое действие)</b>'
+        f'<table striped compact>' + "".join(rows_online) + '</table><br>'
+
         f'<b>Языки</b>'
         f'<table striped compact>' + "".join(rows_langs) + '</table>'
     )
@@ -5731,9 +5884,11 @@ async def admin_refs(callback: CallbackQuery):
         """)
         total_referred = (await cur.fetchone())[0] or 0
         
-        # По уровням
+        # 1 уровень — приглашённые юзерами без реферера (корни реф-дерева)
         cur = await db.execute("""
-            SELECT COUNT(*) FROM users WHERE referrer_id IS NOT NULL
+            SELECT COUNT(*) FROM users u
+            JOIN users r ON u.referrer_id = r.user_id
+            WHERE r.referrer_id IS NULL
         """)
         l1_count = (await cur.fetchone())[0] or 0
         
@@ -5820,109 +5975,141 @@ async def admin_refs(callback: CallbackQuery):
 
 @dp.callback_query(F.data == "admin_sponsors")
 async def admin_sponsors(callback: CallbackQuery):
-    """Раздел Спонсоры - статистика по каждому сервису."""
+    """Раздел Спонсоры - статистика по каждому сервису (все адаптеры)."""
     if callback.from_user.id != ADMIN_ID:
         await callback.answer("Нет доступа", show_alert=True)
         return
-    
+
     from sponsors_core.adapters import all_adapters
     from sponsors_core.integration import SponsorIntegration
+    from sponsors_core.stats import pool_metrics
+    from sponsors_core import db as sdb
     adapters = all_adapters()
-    
-    # Use SponsorIntegration for per-bot stats (same as miner/hearts)
     integration = SponsorIntegration(bot_name="tasks")
-    
+    pool = await pool_metrics("tasks")
+    by_source = pool["by_source"]
+
+    # По ботам — все bot_name из sponsors.db (tasks, miner, hearts, krug, ...)
+    bot_rows = []
+    try:
+        bots: dict[str, dict] = {}
+        async with aiosqlite.connect(sdb.DB_PATH) as sdb_conn:
+            cur = await sdb_conn.execute(
+                """SELECT bot_name, user_id, sponsor_id FROM user_subscriptions
+                   WHERE status='subscribed'""")
+            for b, u, sid in await cur.fetchall():
+                d = bots.setdefault(b or "?", {"subs": 0, "users": set(), "pairs": set()})
+                d["subs"] += 1
+                d["users"].add(u)
+                d["pairs"].add((u, sid))
+            cur = await sdb_conn.execute(
+                """SELECT bot_name, user_id, sponsor_id FROM subscription_events
+                   WHERE action='subscribed'""")
+            for b, u, sid in await cur.fetchall():
+                d = bots.setdefault(b or "?", {"subs": 0, "users": set(), "pairs": set()})
+                d["users"].add(u)
+                if sid is not None:
+                    d["pairs"].add((u, sid))
+        for b, d in sorted(bots.items()):
+            bot_rows.append(_adm_row(
+                f"{EMOJI['robot']} {b}",
+                f"{len(d['pairs']):,} подписок / {len(d['users']):,} юзеров"))
+    except Exception as e:
+        print(f"admin sponsors bots stats failed: {e}")
+
     total_subs = 0
     total_revenue_rub = 0.0
     sections = []
-    
+
+    # API-статистику всех адаптеров запрашиваем параллельно
+    stat_results = await asyncio.gather(
+        *(integration.get_service_stats(ad.code) for ad in adapters),
+        return_exceptions=True)
+    stats_by_code = {ad.code: (r if not isinstance(r, Exception) else {"ok": False, "error": str(r)})
+                     for ad, r in zip(adapters, stat_results)}
+
     for ad in adapters:
-        try:
-            source = ad.code
-            # Get per-bot stats via integration (handles API keys correctly)
-            stats = await integration.get_service_stats(source)
-            if not stats or not stats.get("ok", False):
-                continue
-            
-            # Extract data based on service type
-            subs = 0
-            earned_rub = 0.0
-            earned_usd = 0.0
-            name = source.upper()
-            
-            if source == "piarflow":
-                bot_stats = stats.get("bot", {})
-                subs = bot_stats.get("subscribers", 0)
-                # piarflow earnings in RUB from totals
-                totals = stats.get("totals", {})
-                earned_rub = float(totals.get("earned") or 0)
-                earned_usd = earned_rub / 90.0  # approximate
-            elif source == "flowly":
-                subs = stats.get("total_subs", 0) or stats.get("profile", {}).get("subs", 0)
-                earned_rub = float(stats.get("total_earned_rub", 0) or 0)
-                earned_usd = earned_rub / 90.0
-            elif source == "flyer":
-                subs = stats.get("profile", {}).get("result", {}).get("subs", 0)
-                earned_rub = float(stats.get("profile", {}).get("result", {}).get("earned", 0))
-                earned_usd = earned_rub / 90.0
-            elif source == "mgram":
-                earn = stats.get("earnings", {})
-                earned_rub = float(earn.get("total_earned", 0) or 0)
-                earned_usd = earned_rub / 90.0
-            elif source == "tgrass":
-                earned_rub = float(stats.get("total_earned", 0) or 0)
-                earned_usd = earned_rub / 90.0
-            elif source == "botohub":
-                earned_rub = float(stats.get("total_earned_rub", 0) or 0)
-                earned_usd = earned_rub / 90.0
-            elif source == "trafsly":
-                earned_rub = float(stats.get("total_earned", 0) or 0)
-                earned_usd = earned_rub / 90.0
-            elif source == "traffy":
-                earned_usd = float(stats.get("total_earned_usd", 0) or 0)
-                earned_rub = float(stats.get("total_earned_rub", 0) or 0)
-            elif source == "linkni":
-                subs = stats.get("total_subs", 0)
-                earned_usd = float(stats.get("total_earned_usd", 0) or 0)
-                earned_rub = float(stats.get("total_earned_rub", 0) or 0)
-            
-            total_subs += subs
-            total_revenue_rub += earned_rub
-            
-            # Display in RUB for RUB services, USD for USD services
-            if source in ("traffy", "linkni"):
-                earned_display = f"${earned_usd:,.2f}"
-            else:
-                earned_display = f"{earned_rub:,.2f}₽"
-            
-            tasks_emoji = EMOJI['tasks']
-            money_emoji = EMOJI['money']
-            sections.append(
-                f'<b>{EMOJI["tab_sponsors"]} {name}</b>'
-                f'<table striped compact>'
-                f'{_adm_row(f"{tasks_emoji} Подписок", f"{subs:,}")}'
-                f'{_adm_row(f"{money_emoji} Заработано", earned_display)}'
-                f'</table><br>'
-            )
-        except Exception as e:
-            sections.append(f'<b>{EMOJI["cross"]} {source.upper()}</b>: ошибка — {e}<br>')
-    
-    # Also get pool metrics for issued/subscribed counts
-    from sponsors_core.stats import pool_metrics
-    pool = await pool_metrics("tasks")
-    pm = pool["total"]
-    subs_all = sum(s.get("subscribed", 0) for src, s in pool["by_source"].items())
-    
+        source = ad.code
+        name = source.upper()
+        slot = by_source.get(source, {})
+        pool_subs = slot.get("subscribed", 0)
+        pool_users = slot.get("unique_users", 0)
+        est_rub = slot.get("earned_est", 0.0)
+
+        stats = stats_by_code.get(source) or {}
+        api_ok = bool(stats.get("ok"))
+        subs_api = 0
+        earned_display = ""
+        earned_rub = est_rub
+        earned_usd = 0.0
+        api_err = ""
+
+        if api_ok:
+            try:
+                if source == "piarflow":
+                    bot_stats = stats.get("bot", {})
+                    subs_api = bot_stats.get("subscribers", 0)
+                    earned_rub = float(stats.get("totals", {}).get("earned") or earned_rub)
+                elif source == "flowly":
+                    subs_api = stats.get("total_subs", 0) or stats.get("profile", {}).get("subs", 0)
+                    earned_rub = float(stats.get("total_earned_rub", 0) or earned_rub)
+                elif source == "flyer":
+                    subs_api = stats.get("profile", {}).get("result", {}).get("subs", 0)
+                    earned_rub = float(stats.get("profile", {}).get("result", {}).get("earned", 0) or earned_rub)
+                elif source == "mgram":
+                    earned_rub = float(stats.get("earnings", {}).get("total_earned", 0) or earned_rub)
+                elif source in ("tgrass", "trafsly", "botohub"):
+                    earned_rub = float(stats.get("total_earned", stats.get("total_earned_rub", 0)) or earned_rub)
+                elif source == "traffy":
+                    earned_usd_val = float(stats.get("total_earned_usd", 0) or 0)
+                    earned_rub = earned_usd_val if earned_usd_val else float(stats.get("total_earned_rub", 0) or earned_rub)
+                elif source == "linkni":
+                    subs_api = stats.get("total_subs", 0)
+                    earned_usd_val = float(stats.get("total_earned_usd", 0) or 0)
+                    earned_rub = earned_usd_val if earned_usd_val else float(stats.get("total_earned_rub", 0) or earned_rub)
+            except Exception as e:
+                api_err = str(e)
+
+        earned_usd = earned_rub / 90.0 if source not in ("traffy", "linkni") else earned_rub
+        if source in ("traffy", "linkni"):
+            earned_display = f"${earned_rub:,.2f}"
+        else:
+            earned_display = f"{earned_rub:,.2f}₽"
+
+        subs_show = subs_api or pool_subs
+        total_subs += subs_show
+        total_revenue_rub += earned_rub
+
+        extra = ""
+        if not api_ok:
+            extra = f' {EMOJI["mute"]}<i>API: {stats.get("error", "n/a") if stats else "n/a"}</i>'
+        elif api_err:
+            extra = f' {EMOJI["warn"]}<i>parse: {api_err}</i>'
+
+        sections.append(
+            f'<b>{EMOJI["tab_sponsors"]} {name}</b>'
+            f'<table striped compact>'
+            f'{_adm_row(f"{EMOJI["tasks"]} Подписок (pool/API)", f"{pool_subs:,} / {subs_api:,}")}'
+            f'{_adm_row(f"{EMOJI["group"]} Уник. юзеров", f"{pool_users:,}")}'
+            f'{_adm_row(f"{EMOJI["money"]} Заработано", earned_display + extra)}'
+            f'</table><br>'
+        )
+
     html = (
         f'<h1>{EMOJI["tab_sponsors"]} Спонсоры / Задания</h1><br>'
-        f'<blockquote>{EMOJI["chart"]} <b>Статистика по каждому сервису</b></blockquote><br>'
-        
-        f'<b>ИТОГО: Подписок {total_subs:,} | Заработано {total_revenue_rub:,.2f}₽</b>'
+        f'<blockquote>{EMOJI["chart"]} <b>Все адаптеры: pool-статистика + API где доступно</b></blockquote><br>'
+
+        f'<b>ИТОГО: Подписок {total_subs:,} | Заработано ~{total_revenue_rub:,.2f}₽</b>'
         f'<table striped compact>'
-        f'{_adm_row("Всего подписок", f"{total_subs:,}")}'
-        f'{_adm_row("Всего заработано", f"{total_revenue_rub:,.2f}₽")}'
+        f'{_adm_row("Всего подписок (pool)", f"{pool["total"]["subscribed"]:,}")}'
+        f'{_adm_row("Уник. юзеров (все сервисы)", f"{pool["total"]["unique_users"]:,}")}'
+        f'{_adm_row("Выдано спонсоров", f"{pool["total"]["issued"]:,}")}'
+        f'{_adm_row("Отписок / штрафов", f"{pool["total"]["unsubscribed"]:,} / {pool["total"]["active_penalties"]:,}")}'
         f'</table><br>'
-        
+
+        + '<b>По ботам (sponsors.db)</b>'
+        + '<table striped compact>' + "".join(bot_rows or [_adm_row("Нет данных", "")]) + '</table><br>'
+
         + "".join(sections)
     )
     
@@ -5983,16 +6170,16 @@ async def admin_piggy(callback: CallbackQuery):
         cur = await db.execute("SELECT COUNT(*), SUM(amount_usd) FROM piggy_contrib WHERE clawed=0")
         tickets_total, tickets_usd = await cur.fetchone() or (0, 0.0)
         
-        # Билеты по типам (подписки vs рефералы)
+        # Билеты по типам (kind пишется в piggy_contrib с момента добавления колонки)
         cur = await db.execute("""
-            SELECT 
-                SUM(CASE WHEN c.kind='task' THEN 1 ELSE 0 END) as task_tickets,
-                SUM(CASE WHEN c.kind='ref' THEN 1 ELSE 0 END) as ref_tickets,
-                SUM(CASE WHEN c.kind='task' THEN c.amount_usd ELSE 0 END) as task_usd,
-                SUM(CASE WHEN c.kind='ref' THEN c.amount_usd ELSE 0 END) as ref_usd
-            FROM piggy_contrib pc
-            JOIN credits c ON c.user_id = pc.user_id AND c.url = pc.url AND c.created_at = pc.created_at
-            WHERE pc.clawed=0
+            SELECT
+                SUM(CASE WHEN kind='task' THEN 1 ELSE 0 END) as task_tickets,
+                SUM(CASE WHEN kind='ref' THEN 1 ELSE 0 END) as ref_tickets,
+                SUM(CASE WHEN kind NOT IN ('task','ref') OR kind='' OR kind IS NULL THEN 1 ELSE 0 END) as other_tickets,
+                SUM(CASE WHEN kind='task' THEN amount_usd ELSE 0 END) as task_usd,
+                SUM(CASE WHEN kind='ref' THEN amount_usd ELSE 0 END) as ref_usd
+            FROM piggy_contrib
+            WHERE clawed=0
         """)
         ticket_types = await cur.fetchone()
         
@@ -6029,13 +6216,15 @@ async def admin_piggy(callback: CallbackQuery):
     
     ticket_rows = []
     if ticket_types:
-        task_t, ref_t, task_u, ref_u = ticket_types
+        task_t, ref_t, other_t, task_u, ref_u = ticket_types
         ticket_rows = [
-            _adm_row(f"{EMOJI['tasks']} За подписки", f"{task_t or 0:,} (${task_u or 0:.2f})"),
+            _adm_row(f"{EMOJI['tasks']} За задания", f"{task_t or 0:,} (${task_u or 0:.2f})"),
             _adm_row(f"{EMOJI['group']} За рефералы", f"{ref_t or 0:,} (${ref_u or 0:.2f})"),
         ]
+        if other_t:
+            ticket_rows.append(_adm_row("Прочие (до миграции)", f"{other_t:,}"))
     else:
-        ticket_rows = [_adm_row("По типам", "требуется миграция данных")]
+        ticket_rows = [_adm_row("По типам", "нет данных")]
     
     top_lines = "\n".join(top_data) if top_data else "<b>Пока нет победителей</b>"
     
@@ -6158,7 +6347,14 @@ async def admin_audit(callback: CallbackQuery):
         await callback.answer("Нет доступа", show_alert=True)
         return
     
-    page = int(callback.data.split("_")[2]) if "_" in callback.data.split("_")[2:] else 0
+    if callback.data == "admin_audit_info":
+        await callback.answer("500 последних действий, по 50 на страницу")
+        return
+    try:
+        page = int(callback.data.rsplit("_", 1)[1])
+    except (ValueError, IndexError):
+        page = 0
+    page = max(0, min(page, 9))
     per_page = 50
     offset = page * per_page
     
@@ -6306,6 +6502,7 @@ async def admin_check_user(callback: CallbackQuery, state: FSMContext):
         return
     
     await state.set_state("admin_check_user_id")
+    await state.update_data(ac=callback.message.chat.id, am=callback.message.message_id)
     html = (
         f'<h1>Проверить юзера</h1><br>'
         f'<blockquote><b>Пришлите user_id пользователя для проверки.</b></blockquote>'
@@ -6328,20 +6525,25 @@ async def admin_check_user_process(message: Message, state: FSMContext):
     except ValueError:
         await message.answer("<b>Неверный ID. Пришлите число.</b>", parse_mode="HTML")
         return
-    
+
+    data = await state.get_data()
     await state.clear()
-    
+    ac, am = data.get("ac"), data.get("am")
+
     async with connect_db() as db:
         cur = await db.execute("SELECT * FROM users WHERE user_id = ?", (target_id,))
         user = await cur.fetchone()
-        
+
         if not user:
             await message.answer(f"<b>Пользователь {target_id} не найден</b>", parse_mode="HTML")
             return
         
         cols = [d[0] for d in cur.description]
         u = dict(zip(cols, user))
-        
+        last_seen = u.get("last_seen") or 0
+        is_banned = bool(u.get("is_banned"))
+        last_seen_str = time.strftime("%d.%m.%Y %H:%M", time.localtime(last_seen)) if last_seen else "—"
+
         # Статистика
         cur = await db.execute("SELECT COUNT(*) FROM credits WHERE user_id=? AND kind='task' AND status != 'clawed'", (target_id,))
         subs = (await cur.fetchone())[0] or 0
@@ -6387,14 +6589,24 @@ async def admin_check_user_process(message: Message, state: FSMContext):
         f'{_adm_row(f"{EMOJI['money']} Выведено", f"${withdrawn:.2f}")}'
         f'{_adm_row(f"{EMOJI['piggy']} Побед в копилке", f"{piggy_wins}")}'
         f'{_adm_row("Реф. цепочка", chain_text)}'
+        f'{_adm_row(f"{EMOJI["eyes"]} Последняя активность", last_seen_str)}'
+        f'{_adm_row(f"{EMOJI["ban"]} Статус", "🚫 Забанен" if is_banned else "✅ Активен")}'
         f'</table>'
     )
-    
+
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Назад", callback_data="admin_moderation", icon_custom_emoji_id="5346005218498749366")],
     ])
-    
-    await _rich_edit(message, html, kb)
+
+    if ac and am:
+        try:
+            await bot.edit_message_text(
+                None, chat_id=ac, message_id=am,
+                rich_message=InputRichMessage(html=_rh(html)), reply_markup=kb)
+            return
+        except Exception:
+            pass
+    await message.answer(_plain(html), reply_markup=kb)
 
 
 @dp.callback_query(F.data == "admin_checks")
@@ -6445,21 +6657,29 @@ async def admin_ban_process(message: Message, state: FSMContext):
     
     await state.clear()
     parts = message.text.strip().split()
-    
+
     if not parts:
         await message.answer("<b>Пустой ввод</b>", parse_mode="HTML")
         return
-    
+
     try:
         target_id = int(parts[0])
     except ValueError:
         await message.answer("<b>Неверный ID</b>", parse_mode="HTML")
         return
-    
+
     is_unban = len(parts) > 1 and parts[1].lower() == "unban"
-    
-    # В tasks нет встроенного бана, но можно добавить флаг в users
-    # Пока просто уведомление
+
+    async with connect_db() as db:
+        cur = await db.execute("SELECT user_id FROM users WHERE user_id=?", (target_id,))
+        if not await cur.fetchone():
+            await message.answer(f"<b>Пользователь {target_id} не найден</b>", parse_mode="HTML")
+            return
+        await db.execute("UPDATE users SET is_banned=? WHERE user_id=?",
+                         (0 if is_unban else 1, target_id))
+        await db.commit()
+    _ban_cache.pop(target_id, None)
+
     action = "разбанен" if is_unban else "забанен"
     await message.answer(
         f"<b>Пользователь <code>{target_id}</code> {action}</b>",

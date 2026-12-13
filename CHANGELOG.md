@@ -1069,3 +1069,11 @@
 - Bottom "За 24ч:" value groups (earned/withdrawn) shifted left ~30px with min_x guard against the baked label
 - Stars and new white "$" (usdt) glyphs positioned via textbbox glyph center, optically aligned with digits
 - "$" drawn as text glyph sized to star diameter, pure white
+**2026-12-15: tasks.py — admin panel overhaul**
+- Fixed broken buttons: admin_audit_info crash, admin_stats_main now edits in place (no message spam), admin_check_user edited wrong object (crash), admin_ban now really bans via users.is_banned + middleware blocks banned users
+- New middleware tracks users.last_seen (60s throttle) → online stats 5m/24h/7d/30d on dashboard + admin_users
+- Dashboard: activity section (online + active≥1 task), withdrawals per method (stars/gifts/cryptobot/xrocket), profit = revenue(events) − paid − pending withdrawals with liability breakdown
+- admin_users: active task users 24h/7d/30d + online periods
+- admin_sponsors: all adapters always shown (pool stats + API in parallel), per-bot_name section from sponsors.db
+- admin_refs: fixed L1 count (was identical to total)
+- admin_piggy: fixed ticket type split via new piggy_contrib.kind column
