@@ -1886,6 +1886,7 @@ async def help_screen(callback: CallbackQuery):
             ),
             reply_markup=kb
         )
+        _LAST_EDIT.pop(msg_id, None)
     except Exception as e:
         print(f"help edit failed: {e}")
     _tick("help.edit", _t0)
@@ -2142,6 +2143,7 @@ async def ref_screen(callback: CallbackQuery):
             None, chat_id=callback.message.chat.id,
             message_id=callback.message.message_id,
             rich_message=rich, reply_markup=kb)
+        _LAST_EDIT.pop(callback.message.message_id, None)
     except Exception as e:
         print(f"ref edit failed: {e}; sending new message")
         plain = _rich_to_plain(html)
@@ -2493,6 +2495,7 @@ async def _render_top(callback: CallbackQuery, section: str, period: str = "a"):
             None, chat_id=callback.message.chat.id,
             message_id=callback.message.message_id,
             rich_message=InputRichMessage(html=_rh(html)), reply_markup=kb)
+        _LAST_EDIT.pop(callback.message.message_id, None)
     except Exception:
         await callback.message.answer(_plain(html), reply_markup=kb)
     _answer_soon(callback)
@@ -2662,6 +2665,7 @@ async def _task_edit(callback: CallbackQuery, text: str, kb):
             None, chat_id=callback.message.chat.id,
             message_id=callback.message.message_id,
             rich_message=InputRichMessage(html=_rh(text)), reply_markup=kb)
+        _LAST_EDIT.pop(callback.message.message_id, None)
     except Exception as e:
         if "message is not modified" in str(e):
             return
@@ -3688,6 +3692,7 @@ async def wd_confirm(callback: CallbackQuery, state: FSMContext):
             rich_message=rich, reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
                 InlineKeyboardButton(text="Главное меню", callback_data="back",
                                      icon_custom_emoji_id="5257963315258204021")]]))
+        _LAST_EDIT.pop(callback.message.message_id, None)
     except Exception:
         await callback.message.answer(_rich_to_plain(rich.html), reply_markup=InlineKeyboardMarkup(
             inline_keyboard=[[InlineKeyboardButton(text="Главное меню", callback_data="back",
@@ -5082,6 +5087,7 @@ async def _rich_edit(callback: CallbackQuery, html: str, kb, media=None):
             chat_id=callback.message.chat.id,
             message_id=callback.message.message_id,
             rich_message=InputRichMessage(html=_rh(html), media=media or []), reply_markup=kb)
+        _LAST_EDIT.pop(callback.message.message_id, None)
     except Exception:
         await callback.message.answer(_plain(html), reply_markup=kb)
 
