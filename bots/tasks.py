@@ -3159,7 +3159,7 @@ def _wd_method_kb(ucur: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-async def send_wd_screen(callback: CallbackQuery):
+async def send_wd_screen(callback: CallbackQuery, do_answer: bool = True):
     _t0 = time.time()
     uid = callback.from_user.id
     user = await get_user(uid) or {}
@@ -3180,7 +3180,8 @@ async def send_wd_screen(callback: CallbackQuery):
         except Exception:
             sent = await bot.send_message(chat_id, _plain(text), reply_markup=kb)
         await _set_main(uid, sent.message_id)
-        await callback.answer()
+        if do_answer:
+            await callback.answer()
         return
     html = (
         '<img src="tg://photo?id=wd"/>\n'
@@ -3189,7 +3190,8 @@ async def send_wd_screen(callback: CallbackQuery):
     )
     sent = await _send_rich_photo(chat_id, html, png, "wd.png", "wd", kb)
     await _set_main(uid, sent.message_id)
-    await callback.answer()
+    if do_answer:
+        await callback.answer()
 
 
 @dp.callback_query(F.data == "withdraw")
@@ -3422,20 +3424,14 @@ async def gift_buy(callback: CallbackQuery, state: FSMContext):
         await callback.answer("Ошибка отправки подарка", show_alert=True)
         return
 
-    # Удаляем сообщение с выбором подарка и отправляем главное меню
+    # Удаляем сообщение с выбором подарка и возвращаемся на экран вывода
     chat_id = callback.message.chat.id
     await _del_main(chat_id, uid)
-    
-    # Отправляем главное меню (back callback)
-    from aiogram.types import CallbackQuery
-    class FakeCallback:
-        def __init__(self, message, from_user):
-            self.message = message
-            self.from_user = from_user
-            self.data = "back"
-    fake_cb = FakeCallback(callback.message, callback.from_user)
-    await back(fake_cb)
-    
+    try:
+        await callback.message.delete()
+    except Exception:
+        pass
+    await send_wd_screen(callback, do_answer=False)
     await callback.answer("Подарок отправлен!")
 
 

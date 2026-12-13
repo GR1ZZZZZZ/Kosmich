@@ -68,3 +68,4 @@
 - fix(tasks): stray `</b>` in gift_select/gift_extra texts caused "can't parse entities: Unexpected end tag" on edit_text
 - perf(tasks): cache bot.me() globally, TTL-cache get_user_profile_photos (120s, was every render), JPEG q90→85/q92→88 for smaller uploads
 - perf(tasks): parallelize main card (paid+msg_id+avatars+piggy in one gather), top screen (top_data+user+counts+avatar), piggy (user+event, merged ticket counts into 1 query), ref screen (per-level stats in gather); back_to_card reuses file_id for unchanged card image; added [perf] ticks to main/wd/top
+- fix(tasks): after gift purchase return to withdraw screen instead of main menu (send_wd_screen gained do_answer flag)
