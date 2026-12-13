@@ -1,5 +1,7 @@
 # tasks CHANGELOG
 
+- Admin dashboard simplified: only 4 money tables — revenue by sponsor source (per-source names), user earnings (tasks/ref/piggy), withdrawals (totals + per method), owner profit (sponsor revenue 100% - paid - pending).
+- Fixed admin_sponsors API stats: fresh SponsorIntegration without startup() had empty _adapters -> "stats unavailable" for all services; now uses global sponsor_integration, piarflow via get_piarflow_stats().
 - Added Flowly sponsor adapter (sponsors_core/adapters/flowly.py) with issue_sponsors, check_subscriptions, verify_subscription, parse_webhook, verify_webhook_signature, get_stats. Per-bot API keys FLOWLY_API_KEY_{BOT} and bot IDs FLOWLY_BOT_ID_{BOT} in .env. Webhook URL: WEBHOOK_BASE_URL/sponsors/webhook/flowly?bot=<bot_name>.
 - Added Flowly stats to admin_sponsors in tasks.py and hearts.py (miner.py and krug.py already had it).
 - Fixed _task_edit: reverted to simple edit_message_text with rich_message (removed broken dual edit path that used BufferedInputFile for text-as-photo). Tasks screen does not have photo background, so edit_message_text is sufficient.
