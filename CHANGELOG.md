@@ -1061,3 +1061,5 @@
 - `render_piggy_card` (1729x910): nx offset 663→773 (+110px)
 **2026-12-11: piggy card — total_tickets +90px more right**
 - `render_piggy_card` (1729x910): nx offset 773→863 (+90px)
+**2026-12-15: tasks.py — Python 3.11 f-string compat for SprintHost**
+- Replaced nested same-quote literals inside f-strings ({EMOJI['x']} → {EMOJI["x"]}) — 54 sites; PEP 701 syntax broke Python 3.11 on shared hosting
