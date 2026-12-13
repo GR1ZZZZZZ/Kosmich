@@ -1,0 +1,21 @@
+# MilkGram bots — systemd units
+# Install: sudo cp deploy/systemd/*.service /etc/systemd/system/
+#          sudo systemctl daemon-reload && sudo systemctl enable --now tasks hearts miner krug sponsor
+# Paths assume repo at /opt/milkgram with venv at /opt/milkgram/venv
+
+[Unit]
+Description=FLOWLY sponsor webhook server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=milkgram
+WorkingDirectory=/opt/milkgram/bots
+ExecStart=/opt/milkgram/venv/bin/python sponsor_server.py
+Restart=always
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
