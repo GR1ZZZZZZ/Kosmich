@@ -5613,6 +5613,7 @@ async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
     # Доход владельца — факт revenue по ВСЕМ событиям подписок tasks-бота
     # (subscription_events покрывает и отписавшихся, в отличие от user_subscriptions).
     revenue_usd = 0.0
+    rev_by_src: dict[str, float] = {}
     try:
         from sponsors_core import db as sdb
         async with aiosqlite.connect(sdb.DB_PATH) as sdb_conn:
@@ -5628,7 +5629,9 @@ async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
             for src, rev in rows:
                 if rev:
                     try:
-                        revenue_usd += await pricing.to_usd(src, float(rev))
+                        usd = await pricing.to_usd(src, float(rev))
+                        revenue_usd += usd
+                        rev_by_src[src] = rev_by_src.get(src, 0.0) + usd
                     except Exception:
                         pass
     except Exception as e:
@@ -5640,35 +5643,31 @@ async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
     profit_usd = revenue_usd - total_withdrawn_usd - pending_wd_usd
     profit_rub = profit_usd * usd_rub
 
-    rows_main = [
-        _adm_row(f"{EMOJI['user']} Всего пользователей", f"{total_users:,}"),
-        _adm_row(f"{EMOJI['refresh']} Новые за 24ч", f"{new_24h:,}"),
-        _adm_row(f"{EMOJI['robot']} Без валюты (боты)", f"{no_currency:,}"),
-        _adm_row(f"{EMOJI['wallet']} USDT / Stars", f"{usdt_users:,} / {stars_users:,}"),
-        _adm_row(f"{EMOJI['eyes']} Онлайн 5м / 24ч", f"{online_5m:,} / {online_24h:,}"),
-        _adm_row(f"{EMOJI['clock']} Онлайн 7д / 30д", f"{online_7d:,} / {online_30d:,}"),
-        _adm_row(f"{EMOJI['check']} Активные (≥1 задание)", f"{active_total:,} (24ч: {active_24h:,})"),
-    ]
+    rows_revenue = []
+    try:
+        from sponsors_core.adapters import all_adapters as _all_ads
+        _src_names = {a.code: getattr(a, "name", a.code) for a in _all_ads()}
+    except Exception:
+        _src_names = {}
+    for src, usd in sorted(rev_by_src.items(), key=lambda kv: -kv[1]):
+        rows_revenue.append(_adm_row(
+            f"{EMOJI['money']} {_src_names.get(src, src)}",
+            f"${usd:,.2f}"))
+    if not rows_revenue:
+        rows_revenue = [_adm_row("Доход от сервисов", "пока нет")]
+    rows_revenue.append(_adm_row(f"{EMOJI['growth']} ИТОГО доход", f"${revenue_usd:,.2f}"))
 
     rows_earnings = [
         _adm_row(f"{EMOJI['tasks']} Задания", f"${task_earned:,.2f}"),
         _adm_row(f"{EMOJI['group']} Рефералка", f"${ref_earned:,.2f}"),
         _adm_row(f"{EMOJI['piggy']} Копилка", f"${piggy_earned:,.2f}"),
-        _adm_row(f"{EMOJI['money']} Итого пользователям", f"${users_earned_usd:,.2f}"),
-        _adm_row(f"{EMOJI['card']} Выводы paid / pending", f"${total_withdrawn_usd:,.2f} / ${pending_wd_usd:,.2f} ({pending_wd_cnt})"),
-        _adm_row(f"{EMOJI['briefcase']} Доход (факт от сервисов)", f"${revenue_usd:,.2f}"),
+        _adm_row(f"{EMOJI['money']} ИТОГО заработано юзерами", f"${users_earned_usd:,.2f}"),
     ]
 
-    rows_profit = [
-        _adm_row(f"{EMOJI['briefcase']} Доход от сервисов", f"${revenue_usd:,.2f}"),
-        _adm_row(f"{EMOJI['card']} Выплачено юзерам", f"-${total_withdrawn_usd:,.2f}"),
-        _adm_row(f"{EMOJI['clock']} В заявках на вывод", f"-${pending_wd_usd:,.2f}"),
-        _adm_row(f"{EMOJI['growth']} Прибыль (доход − выплаты)", f"${profit_usd:,.2f} ({profit_rub:,.0f}₽)"),
-        _adm_row(f"{EMOJI['note']} Начислено юзерам всего", f"${users_earned_usd:,.2f}"),
-        _adm_row(f"{EMOJI['clock']} На холде / доступно", f"${held_total:,.2f} / ${avail_total:,.2f}"),
+    rows_wd = [
+        _adm_row(f"{EMOJI['card']} Выплачено (paid)", f"${total_withdrawn_usd:,.2f}"),
+        _adm_row(f"{EMOJI['clock']} В заявках (pending)", f"${pending_wd_usd:,.2f} ({pending_wd_cnt})"),
     ]
-
-    rows_wd = []
     for m in ("stars", "gifts", "cryptobot", "xrocket"):
         d = wd_by_method.get(m)
         if not d or not (d["paid_n"] or d["pend_n"]):
@@ -5681,14 +5680,12 @@ async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
         rows_wd.append(_adm_row(
             f"{EMOJI['money']} {m}",
             f"{d['paid_n']} опл. ${d['paid_usd']:,.2f} | {d['pend_n']} заявок ${d['pend_usd']:,.2f}"))
-    if not rows_wd:
-        rows_wd = [_adm_row("Выводы", "пока нет")]
 
-    rows_piggy = [
-        _adm_row(f"{EMOJI['note']} Завершено копилок", f"{finished_piggies}"),
-        _adm_row(f"{EMOJI['gift']} Общий призовой фонд", f"${total_piggy_pool:,.2f}"),
-        _adm_row(f"{EMOJI['group']} Участников", f"{piggy_participants:,}"),
-        _adm_row(f"{EMOJI['sparkles']} Всего билетов", f"{piggy_tickets_total:,}"),
+    rows_profit = [
+        _adm_row(f"{EMOJI['briefcase']} Доход от сервисов", f"${revenue_usd:,.2f}"),
+        _adm_row(f"{EMOJI['card']} Выплачено юзерам", f"-${total_withdrawn_usd:,.2f}"),
+        _adm_row(f"{EMOJI['clock']} В заявках на вывод", f"-${pending_wd_usd:,.2f}"),
+        _adm_row(f"{EMOJI['growth']} Прибыль (доход − выплаты)", f"${profit_usd:,.2f} ({profit_rub:,.0f}₽)"),
     ]
 
     html = (
@@ -5696,20 +5693,17 @@ async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
         f'<h1>{EMOJI["chart"]} FLOWLY Admin Dashboard</h1><br>'
         f'<blockquote>{EMOJI["note"]} <b>Курс:</b> 1$ = {usd_rub:.2f}₽ | {EMOJI["clock"]} {time.strftime("%d.%m.%Y %H:%M", time.localtime(now))}</blockquote><br>'
 
-        f'{EMOJI["user"]} <b>Пользователи и активность</b>'
-        f'<table striped compact>' + "".join(rows_main) + '</table><br>'
+        f'{EMOJI["money"]} <b>Откуда деньги (спонсоры)</b>'
+        f'<table striped compact>' + "".join(rows_revenue) + '</table><br>'
 
-        f'{EMOJI["money"]} <b>Заработок пользователей</b>'
+        f'{EMOJI["wallet"]} <b>Заработок юзеров</b>'
         f'<table striped compact>' + "".join(rows_earnings) + '</table><br>'
 
-        f'{EMOJI["growth"]} <b>ИТОГО: Прибыль владельца</b>'
-        f'<table striped compact>' + "".join(rows_profit) + '</table><br>'
-
-        f'{EMOJI["card"]} <b>Выводы по способам</b>'
+        f'{EMOJI["card"]} <b>Выводы юзеров</b>'
         f'<table striped compact>' + "".join(rows_wd) + '</table><br>'
 
-        f'{EMOJI["piggy"]} <b>Копилка</b>'
-        f'<table striped compact>' + "".join(rows_piggy) + '</table>'
+        f'{EMOJI["growth"]} <b>Прибыль владельца</b>'
+        f'<table striped compact>' + "".join(rows_profit) + '</table>'
     )
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -5993,7 +5987,7 @@ async def admin_sponsors(callback: CallbackQuery):
     from sponsors_core.stats import pool_metrics
     from sponsors_core import db as sdb
     adapters = all_adapters()
-    integration = SponsorIntegration(bot_name="tasks")
+    integration = sponsor_integration  # global instance — startup() already populated _adapters (proxy + per-bot keys)
     pool = await pool_metrics("tasks")
     by_source = pool["by_source"]
 
@@ -6030,11 +6024,19 @@ async def admin_sponsors(callback: CallbackQuery):
     sections = []
 
     # API-статистику всех адаптеров запрашиваем параллельно
-    stat_results = await asyncio.gather(
-        *(integration.get_service_stats(ad.code) for ad in adapters),
+    # piarflow: отдельный endpoint get_piarflow_stats (bot+balance), у адаптера нет get_stats
+    pf_stats_raw, *rest = await asyncio.gather(
+        integration.get_piarflow_stats(),
+        *(integration.get_service_stats(ad.code) for ad in adapters if ad.code != "piarflow"),
         return_exceptions=True)
-    stats_by_code = {ad.code: (r if not isinstance(r, Exception) else {"ok": False, "error": str(r)})
-                     for ad, r in zip(adapters, stat_results)}
+    stats_by_code = {}
+    if isinstance(pf_stats_raw, Exception):
+        stats_by_code["piarflow"] = {"ok": False, "error": str(pf_stats_raw)}
+    else:
+        stats_by_code["piarflow"] = pf_stats_raw
+    _others = [ad.code for ad in adapters if ad.code != "piarflow"]
+    for code, r in zip(_others, rest):
+        stats_by_code[code] = r if not isinstance(r, Exception) else {"ok": False, "error": str(r)}
 
     for ad in adapters:
         source = ad.code
