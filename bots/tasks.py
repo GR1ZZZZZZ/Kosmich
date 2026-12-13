@@ -1471,24 +1471,32 @@ async def _send_rich_photo(
 
 
 async def send_main_card(chat_id: int, user: dict):
+    _t0 = time.time()
     ucur = user["currency"] or "usdt"
     bot_me = await _bot_me()
-    paid = await paid_total_usd()
-    async with connect_db() as db:
-        cur = await db.execute("SELECT main_msg_id FROM users WHERE user_id = ?",
-                               (user["user_id"],))
-        row = await cur.fetchone()
-    old_msg_id = row[0] if row else 0
+
+    async def _main_id():
+        async with connect_db() as db:
+            cur = await db.execute("SELECT main_msg_id FROM users WHERE user_id = ?",
+                                   (user["user_id"],))
+            return (await cur.fetchone())
+
+    paid, mrow, avs, pev = await asyncio.gather(
+        paid_total_usd(), _main_id(),
+        asyncio.gather(_avatar(user["user_id"]), _avatar(bot_me.id)),
+        _piggy_current())
+    _tick("main.gather", _t0)
+    old_msg_id = mrow[0] if mrow else 0
     if old_msg_id:
         try:
             await bot.delete_message(chat_id, old_msg_id)
         except Exception:
             pass
-    uav, bav = await asyncio.gather(_avatar(user["user_id"]), _avatar(bot_me.id))
+    uav, bav = avs
     avail, held = _avail(user), _held(user)
     png = await render_card(user, bot_me, ucur, avail, uav, bav, held)
+    _tick("main.render", _t0)
     html = _rich_html(bot_me, user, ucur, avail, paid, held)
-    pev = await _piggy_current()
     piggy = ((pev[2], fmt_compact(pev[6], ucur))
              if pev else ("Копилка", ""))
     kb = _kb(ucur, paid, piggy)
@@ -1513,6 +1521,7 @@ async def send_main_card(chat_id: int, user: dict):
         f"Все выплаты бота — в {chan}"
     )
     sent = await _send_rich_photo(chat_id, html, png, "card.png", "card", kb, plain)
+    _tick("main.send", _t0)
     async with connect_db() as db:
         await db.execute("UPDATE users SET main_msg_id = ? WHERE user_id = ?",
                          (sent.message_id, user["user_id"]))
@@ -1919,12 +1928,11 @@ async def back_to_card(callback: CallbackQuery):
     ucur = user.get("currency") or "usdt"
 
     bot_me = await _bot_me()
-    paid = await paid_total_usd()
 
-    uav, bav = await asyncio.gather(
-        _avatar(uid),
-        _avatar(bot_me.id)
-    )
+    paid, pev, avs = await asyncio.gather(
+        paid_total_usd(), _piggy_current(),
+        asyncio.gather(_avatar(uid), _avatar(bot_me.id)))
+    uav, bav = avs
     _t0 = _tick("back.avatar", time.time())
 
     avail = _avail(user)
@@ -1939,7 +1947,6 @@ async def back_to_card(callback: CallbackQuery):
         bot_me, user, ucur, avail, paid, held
     )
 
-    pev = await _piggy_current()
     piggy = (
         (pev[2], fmt_compact(pev[6], ucur))
         if pev else ("Копилка", "")
@@ -1947,7 +1954,10 @@ async def back_to_card(callback: CallbackQuery):
 
     kb = _kb(ucur, paid, piggy)
 
-
+    import hashlib
+    fkey = f"fid:card:{hashlib.md5(png).hexdigest()}"
+    fid = await _fid_get(fkey)
+    media = InputMediaPhoto(media=fid or BufferedInputFile(png, "card.jpg"))
     try:
         await bot.edit_message_text(
             chat_id=chat_id,
@@ -1957,14 +1967,13 @@ async def back_to_card(callback: CallbackQuery):
                 media=[
                     InputRichMessageMedia(
                         id="card",
-                        media=InputMediaPhoto(
-                            media=BufferedInputFile(png, "card.jpg")
-                        )
+                        media=media
                     )
                 ]
             ),
             reply_markup=kb
         )
+        _t0 = _tick("back.edit", _t0)
 
         async with connect_db() as db:
             await db.execute(
@@ -1978,7 +1987,6 @@ async def back_to_card(callback: CallbackQuery):
     except Exception as e:
         logging.exception("Rich Message edit failed: %s", e)
         return
-    _tick("back.edit", _t0)
 
 
 def _rich_to_plain(html_text: str) -> str:
@@ -2021,24 +2029,32 @@ async def ref_screen(callback: CallbackQuery):
         f"{EMOJI['clock']} <b>На удержании: {fmt_rich(user.get('ref_held') or 0.0, ucur)}</b>",
         "",
     ]
-    lvl_lines = []
-    total_tasks = 0
-    for lvl in (1, 2, 3):
+    async def _lvl_stats(lvl: int):
         ids = by_level[lvl]
-        pct = int(REF_PCTS[lvl] * 100)
-        tasks_done = earned = 0
-        if ids:
-            ph = ",".join("?" * len(ids))
+        if not ids:
+            return 0, 0.0
+        ph = ",".join("?" * len(ids))
+        async def _q1():
             async with connect_db() as db:
                 cur = await db.execute(
                     f"SELECT COUNT(*) FROM credits WHERE kind='task' AND status != 'clawed' "
                     f"AND user_id IN ({ph})", ids)
-                tasks_done = (await cur.fetchone())[0] or 0
+                return (await cur.fetchone())[0] or 0
+        async def _q2():
+            async with connect_db() as db:
                 cur = await db.execute(
                     "SELECT COALESCE(SUM(amount_usd),0) FROM credits "
                     "WHERE user_id=? AND kind='ref' AND level=? AND status != 'clawed'",
                     (uid, lvl))
-                earned = (await cur.fetchone())[0] or 0.0
+                return (await cur.fetchone())[0] or 0.0
+        return await asyncio.gather(_q1(), _q2())
+
+    lvl_stats = await asyncio.gather(*(_lvl_stats(l) for l in (1, 2, 3)))
+    lvl_lines = []
+    total_tasks = 0
+    for lvl, (tasks_done, earned) in zip((1, 2, 3), lvl_stats):
+        ids = by_level[lvl]
+        pct = int(REF_PCTS[lvl] * 100)
         total_tasks += tasks_done
         lvl_lines += [
             f"{EMOJI['right']} <b>{lvl_names[lvl]} — {pct}%</b>",
@@ -2361,7 +2377,12 @@ def render_top_card(tpl, place: int, top_pct: float, avatar_raw,
 
 
 async def _render_top(callback: CallbackQuery, section: str, period: str = "a"):
-    top_tasks, top_refs, names = await _top_data(period)
+    _t0 = time.time()
+    uid0 = callback.from_user.id
+    (top_tasks, top_refs, names), viewer, counts, (uav, _) = await asyncio.gather(
+        _top_data(period), get_user(uid0), _section_counts(section, period),
+        _avatar(uid0))
+    _tick("top.gather", _t0)
 
     keycap_ids = ("5244512332385639127", "5244495517588676803",
                   "5242722464894574225", "5242361339749369334",
@@ -2415,9 +2436,8 @@ async def _render_top(callback: CallbackQuery, section: str, period: str = "a"):
         [InlineKeyboardButton(text="Назад", callback_data="back",
                               icon_custom_emoji_id="5258236805890710909")]])
     uid = callback.from_user.id
-    viewer = await get_user(uid) or {}
+    viewer = viewer or {}
     vucur = viewer.get("currency") or "usdt"
-    counts = await _section_counts(section, period)
     my_c = counts.get(uid, 0)
     active = {u: c for u, c in counts.items() if c > 0}
     if my_c > 0:
@@ -2425,7 +2445,6 @@ async def _render_top(callback: CallbackQuery, section: str, period: str = "a"):
     # Процент считаем только среди тех, у кого есть хотя бы 1 подписка/реферал
     rank = 1 + sum(1 for c in active.values() if c > my_c)
     pct = rank / max(1, len(active)) * 100
-    uav, _ = await _avatar(uid)
     tpl = await _top_tpl(section, vucur)
     png = (render_top_card(
         tpl, rank, min(pct, 100.0), uav,
@@ -3141,12 +3160,14 @@ def _wd_method_kb(ucur: str) -> InlineKeyboardMarkup:
 
 
 async def send_wd_screen(callback: CallbackQuery):
+    _t0 = time.time()
     uid = callback.from_user.id
     user = await get_user(uid) or {}
     ucur = user.get("currency") or "usdt"
     balance, hold = _avail(user), _held(user)
     withdrawn = await user_paid_usd(uid)
     png = await render_wd_bg(ucur, balance, hold, withdrawn)
+    _tick("wd.render", _t0)
     kb = _wd_method_kb(ucur)
     chat_id = callback.message.chat.id
     await _del_main(chat_id, uid)
@@ -4782,10 +4803,11 @@ async def _edit_rich_photo(callback: CallbackQuery, html: str, png: bytes,
 
 
 async def _render_piggy(callback: CallbackQuery):
+    _t0 = time.time()
     uid = callback.from_user.id
-    user = await get_user(uid) or {}
+    user, ev = await asyncio.gather(get_user(uid), _piggy_current())
+    user = user or {}
     ucur = user.get("currency") or "usdt"
-    ev = await _piggy_current()
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Победители", callback_data="piggy_w",
                               icon_custom_emoji_id="5348375383316146088")],
@@ -4805,13 +4827,9 @@ async def _render_piggy(callback: CallbackQuery):
                 f"{(left % 3600) // 60}м")
     async with connect_db() as db:
         cur = await db.execute(
-            "SELECT COUNT(*) FROM piggy_contrib "
-            "WHERE event_id=? AND user_id=? AND clawed=0", (ev[0], uid))
-        tickets = (await cur.fetchone())[0] or 0
-        cur = await db.execute(
-            "SELECT COUNT(*) FROM piggy_contrib "
-            "WHERE event_id=? AND clawed=0", (ev[0],))
-        total_tickets = (await cur.fetchone())[0] or 0
+            "SELECT COALESCE(SUM(CASE WHEN user_id=? THEN 1 ELSE 0 END),0), COUNT(*) "
+            "FROM piggy_contrib WHERE event_id=? AND clawed=0", (uid, ev[0]))
+        tickets, total_tickets = (await cur.fetchone())
     chance = min(100.0, tickets / max(1, total_tickets) * 500) if tickets else 0.0
     chance_str = f"{chance:.1f}".rstrip("0").rstrip(".") or "0"
     end_label = time.strftime("%d.%m.%y", time.gmtime(ev[5]))
