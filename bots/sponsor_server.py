@@ -37,11 +37,17 @@ from aiohttp import web  # noqa: E402
 
 from sponsors_core.webhooks import build_app  # noqa: E402
 from sponsors_core.config import WEBHOOK_PORT  # noqa: E402
+from sponsors_core import own  # noqa: E402
 
 
 async def _extra_workers(app: web.Application):
     """Фоновые задачи ядра (пока пусто — задел под polling-воркеры)."""
     return
+
+
+async def _init_own_db(app: web.Application):
+    """Инициализация own_sponsors.db + own_orders.db."""
+    await own.init_dbs()
 
 
 async def on_startup(app: web.Application):
@@ -55,6 +61,7 @@ def main():
     )
     app = build_app()
     app.on_startup.append(on_startup)
+    app.on_startup.append(_init_own_db)
     web.run_app(app, host="0.0.0.0", port=WEBHOOK_PORT, print=None)
 
 
