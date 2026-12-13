@@ -23,5 +23,3 @@ RUN mkdir -p /app/bots/data
 # Required: TELEGRAM_BOT_TOKEN_TASKS, ADMIN_ID, HELP_PHOTO_FID, etc.
 # See .env.example for full list
 
-# Run the tasks bot
-CMD ["python", "-m", "bots.tasks"]
