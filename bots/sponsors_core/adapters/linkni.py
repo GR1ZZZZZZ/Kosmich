@@ -36,6 +36,10 @@ WEBHOOK_SECRET = os.getenv("LINKNI_WEBHOOK_SECRET", "")
 SLOTS = 1  # число linkni-кнопок на экран (вторая кнопка — под другой адаптер позже)
 PAY_PER_SUB_USD = float(os.getenv("LINKNI_PAY_PER_SUB_USD", "0.006"))
 
+# Cache for subscribed_events: {user_id: (timestamp, events_list)}
+_LINKNI_CACHE: dict[int, tuple[float, list[dict]]] = {}
+_LINKNI_TTL = 10.0  # seconds
+
 
 def sub_codes(bot_name: str) -> list[str]:
     return [f"{bot_name}_{i}" for i in range(1, SLOTS + 1)]
@@ -69,7 +73,13 @@ async def fetch_events(user_id: int) -> list[dict]:
 
 async def subscribed_events(user_id: int, bot_name: str) -> list[dict]:
     """Subscribed-события юзера по этому боту (sub_code = '{bot}_*').
-    Фильтр по sub_code: события других ботов/слотов не трогаем."""
+    Фильтр по sub_code: события других ботов/слотов не трогаем. С кэшем TTL."""
+    import time
+    now = time.time()
+    cached = _LINKNI_CACHE.get(user_id)
+    if cached and (now - cached[0]) < _LINKNI_TTL:
+        return cached[1]
+    
     try:
         events = await fetch_events(user_id)
     except Exception:
@@ -83,7 +93,9 @@ async def subscribed_events(user_id: int, bot_name: str) -> list[dict]:
         if sc != bot_name and not sc.startswith(bot_name + "_"):
             continue
         out.append(e)
-    return list({event_key(e): e for e in out}.values())
+    out = list({event_key(e): e for e in out}.values())
+    _LINKNI_CACHE[user_id] = (now, out)
+    return out
 
 
 async def subscribed_keys(user_id: int, bot_name: str) -> list[str]:
