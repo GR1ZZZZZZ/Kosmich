@@ -1,5 +1,7 @@
 # tasks CHANGELOG
 
+- Help card 24h stats: values now right-aligned to per-column guides (684/1201, ~22px inside card borders ~712/1228) instead of flowing after variable-width labels; font shrinks to 20px min on overflow; currency symbol stays inline with number (star raised 2px). Verified edge values 0/1/5.63/100.00.
+
 - Piggy naming: button and piggy screen title now use nominative ('Новогодняя копилочка', 'Летняя' etc.) via _piggy_nominative(); genitive kept where grammar requires it.
 - Admin /stats dashboard now renders metrics onto a PIL card (render_admin_dash_card, 1280x720) instead of static HELP_PHOTO_FID + HTML tables; html keeps only header/course/time. Sponsors section label simplified to plain "Подписок".
 - Claw fix: unsubscribing after hold release no longer deducts reward from balance — _claw_sub skips credits already 'released'.
