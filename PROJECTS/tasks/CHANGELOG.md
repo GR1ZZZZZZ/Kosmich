@@ -1,5 +1,7 @@
 # tasks CHANGELOG
 
+- help/stats card: per-card left shifts for 24h values (99/107/103/29px -> guides 535/1044/531/1122) and whole 24h row dropped 4px down.
+
 - /stats: photo card now renders bot avatar/name/username like help (show_profile=True); restored bold rich metrics table under the photo (users/subs/users-earned/paid/admin-profit) — _dash_html().
 
 - /stats admin card: replaced flat dark PIL dashboard with the shared help_bg card renderer (same 4 stat cards, admin aggregates, no profile block via show_profile=False). 24h values shifted 50px left (guides 684/1201 -> 634/1151). _money_stats now returns new_24h, subs_24h, tasks_done(_24h), earned_24h_usd, wd_24h_usd.
