@@ -1,5 +1,12 @@
 # tasks CHANGELOG
 
+- Piggy naming: button and piggy screen title now use nominative ('Новогодняя копилочка', 'Летняя' etc.) via _piggy_nominative(); genitive kept where grammar requires it.
+- Admin /stats dashboard now renders metrics onto a PIL card (render_admin_dash_card, 1280x720) instead of static HELP_PHOTO_FID + HTML tables; html keeps only header/course/time. Sponsors section label simplified to plain "Подписок".
+- Claw fix: unsubscribing after hold release no longer deducts reward from balance — _claw_sub skips credits already 'released'.
+- Withdraw stars screen: dedicated template assets/wd_screen_stars.jpg (downloaded from provided file_id via Bot API); _wd_screen_tpl prefers wd_screen_{ucur}.jpg over shared wd_{ucur}.jpg so channel payout art is not reused for the withdraw callback.
+- Withdraw screen: fallback to text rich message if photo send fails (SprintHost resilience).
+- linkni stats: tasks.py now records linkni completions into sponsors.db (subscription_events) when crediting, so stats no longer depend on webhooks; linkni adapter get_stats also counts the bot's local DB (credits url LIKE 'linkni://%' for tasks, subscription_stats for others). admin_sponsors 'Заработано'/ИТОГО now uses sponsors_earned() — same source as dashboard profit, so numbers match. Fixed stuck 'held' balance: credits with status='held' and NULL release_at (legacy rows) now release in _ledger_pass.
+
 - Profit formula aligned: profit = sponsor revenue − paid withdrawals only (pending shown as memo row, not subtracted). "Заработано юзерами" already covers all credit kinds (task/ref/piggy) — verified no earning path bypasses credits.
 
 - Sponsor earnings audit: linkni get_stats now counts subs from sponsors.db (was local subscription_stats via _BOT_DB which lacks "tasks" and is empty for bots not writing it) — linkni earned no longer 0. pool_metrics earned_est now converts USD-ccy sources (traffy/linkni/botohub-usd-mode) to RUB so estimates are not ~80x understated.
