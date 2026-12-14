@@ -12812,9 +12812,10 @@ async def admin_stats_menu_callback(callback_query: CallbackQuery):
     )
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
-    text = (
-        TEXTS[lang]["k_b_p0_admin"].format(p0=EMOJI['stats'])
-    )
+    try:
+        text = await _admin_overview_text(lang)
+    except Exception as e:
+        text = TEXTS[lang]["k_b_oshibka"].format(err=e) if "k_b_oshibka" in TEXTS[lang] else f"<b>Ошибка статистики:</b> <code>{e}</code>"
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
 

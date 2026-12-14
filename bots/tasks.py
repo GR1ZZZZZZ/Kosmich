@@ -1089,13 +1089,10 @@ async def render_help_card(
     # направляющей карточки. Правая граница карточек ~712/1228, внутренний
     # отступ ~22px -> направляющие 684/1201. Число+симвал — одна группа.
     color_24h = purple
-    guides = (445, 1004, 466, 1082)
+    guides = (355, 964, 401, 1042)
 
     for idx, (label_x, label_y, label_text, val, is_curr, dx, min_x) in enumerate(label_24h):
         guide = guides[idx]
-        label_bbox = draw.textbbox((0, 0), label_text, font=font_24h, anchor="lt")
-        label_w = label_bbox[2] - label_bbox[0]
-        min_start = label_x + label_w + 14
 
         if is_curr and ucur == "stars":
             text = f"{_floor_stars(val / USD_PER_STAR):.2f}"
@@ -1107,7 +1104,6 @@ async def render_help_card(
         tw = bb[2] - bb[0]
         sym_w = (4 + font.size) if is_curr else 0
         value_x = guide - tw - sym_w
-        value_x = max(value_x, min_start)
 
         draw.text((value_x, label_y), text, font=font, fill=color_24h, anchor="lt")
 

@@ -9074,10 +9074,10 @@ async def admin_stats_menu_callback(callback_query: CallbackQuery):
     )
     kb.row(InlineKeyboardButton(text="Закрыть", callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
-    text = (
-        f"<b>{EMOJI['stats']} Админ-панель</b>\n\n"
-        f"Выберите раздел:"
-    )
+    try:
+        text = await _admin_overview_text()
+    except Exception as e:
+        text = f"<b>{EMOJI['stats']} Админ-панель</b>\n\n<b>Ошибка статистики:</b> <code>{e}</code>"
     await edit_active_message(callback_query.message, text, kb, parse_mode='HTML')
     await callback_query.answer()
 
