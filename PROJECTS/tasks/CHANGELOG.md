@@ -1,5 +1,7 @@
 # tasks CHANGELOG
 
+- help/stats card: removed font-shrink on 24h values — numbers and currency symbols keep font_24h (28px) size; position controlled only by per-card guides.
+
 - admin_stats_main refresh: use _edit_or_resend with cached fid instead of _rich_edit+BufferedInputFile — edit with unattached media failed and fallback dumped raw HTML.
 
 - help/stats card: per-card left shifts for 24h values (99/107/103/29px -> guides 535/1044/531/1122) and whole 24h row dropped 4px down.

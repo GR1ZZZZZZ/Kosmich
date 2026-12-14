@@ -1103,14 +1103,6 @@ async def render_help_card(
             text = fmt_val(val, is_curr)
 
         font = font_24h
-        while font.size > 20:
-            bb = draw.textbbox((0, 0), text, font=font, anchor="lt")
-            tw = bb[2] - bb[0]
-            total_w = tw + ((4 + font.size) if is_curr else 0)
-            if guide - total_w >= min_start:
-                break
-            font = _font(font.size - 1, bold=True)
-
         bb = draw.textbbox((0, 0), text, font=font, anchor="lt")
         tw = bb[2] - bb[0]
         sym_w = (4 + font.size) if is_curr else 0
