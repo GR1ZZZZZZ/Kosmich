@@ -1,5 +1,7 @@
 # tasks CHANGELOG
 
+- help/stats card: additional left shifts for 24h values — new users -90, tasks -40, earned -65, withdrawn -40 (guides now 445/1004/466/1082).
+
 - help/stats card: removed font-shrink on 24h values — numbers and currency symbols keep font_24h (28px) size; position controlled only by per-card guides.
 
 - admin_stats_main refresh: use _edit_or_resend with cached fid instead of _rich_edit+BufferedInputFile — edit with unattached media failed and fallback dumped raw HTML.

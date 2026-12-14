@@ -1089,7 +1089,7 @@ async def render_help_card(
     # направляющей карточки. Правая граница карточек ~712/1228, внутренний
     # отступ ~22px -> направляющие 684/1201. Число+симвал — одна группа.
     color_24h = purple
-    guides = (535, 1044, 531, 1122)
+    guides = (445, 1004, 466, 1082)
 
     for idx, (label_x, label_y, label_text, val, is_curr, dx, min_x) in enumerate(label_24h):
         guide = guides[idx]
