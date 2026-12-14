@@ -2873,6 +2873,15 @@ async def task_check(callback: CallbackQuery):
                 await _credit_sub(uid, "linkni", curl_e, 0.0)
                 credited.add(curl_e)
                 ok = True
+                try:
+                    from sponsors_core import db as sdb
+                    from sponsors_core.models import SubscriptionEvent
+                    await sdb.record_event(SubscriptionEvent(
+                        source="linkni", user_id=uid, action="subscribed",
+                        url=str(e.get("url") or e.get("link") or ""),
+                        bot_name="tasks", raw={"sub_code": sc}))
+                except Exception:
+                    pass
         except Exception as e:
             print(f"linkni check failed uid={uid}: {e}")
     else:
@@ -5368,7 +5377,7 @@ async def _ledger_pass() -> None:
         async with connect_db() as db:
             cur = await db.execute(
                 "SELECT id, user_id, amount_usd, kind FROM credits "
-                "WHERE status='held' AND release_at IS NOT NULL AND release_at <= ?", (now,))
+                "WHERE status='held' AND (release_at IS NULL OR release_at <= ?)", (now,))
             rows = await cur.fetchall()
             for cid, uid, amt, kind in rows:
                 await db.execute("UPDATE credits SET status='released' WHERE id=?", (cid,))
@@ -6063,6 +6072,12 @@ async def admin_sponsors(callback: CallbackQuery):
     usd_rub = await _get_usd_rub_rate()
     pool = await pool_metrics("tasks")
     by_source = pool["by_source"]
+    # Единый источник заработка — тот же, что в дашборде/финансах.
+    try:
+        from sponsors_core.stats import sponsors_earned as _sponsors_earned
+        earned_map = await _sponsors_earned(integration, "tasks")
+    except Exception:
+        earned_map = {}
 
     # По ботам — все bot_name из sponsors.db (tasks, miner, hearts, krug, ...)
     bot_rows = []
@@ -6166,6 +6181,17 @@ async def admin_sponsors(callback: CallbackQuery):
             earned_display = f"${earned_usd:,.2f} / {earned_rub:,.2f}₽"
         else:
             earned_display = f"{earned_rub:,.2f}₽"
+
+        # Заработок — строго из sponsors_earned (как в дашборде), иначе
+        # ИТОГО секции не сойдётся с прибылью админа.
+        emap = earned_map.get(source)
+        if emap:
+            earned_rub = emap
+            earned_usd = earned_rub / usd_rub if usd_rub else earned_usd
+            if source in ("traffy", "linkni"):
+                earned_display = f"${earned_usd:,.2f} / {earned_rub:,.2f}₽"
+            else:
+                earned_display = f"{earned_rub:,.2f}₽"
 
         subs_show = subs_api or pool_subs
         total_subs += subs_show
