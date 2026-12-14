@@ -12140,9 +12140,7 @@ async def stats_command(message: Message):
     )
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
-    text = (
-        TEXTS[lang]["k_b_p0_admin"].format(p0=EMOJI['stats'])
-    )
+    text = await _admin_overview_text(lang)
     # Send new message and save its ID for future edits
     sent_msg = await message.answer(text, reply_markup=kb.as_markup(), parse_mode='HTML')
     async with aiosqlite.connect(get_db_path()) as db:
@@ -12807,14 +12805,7 @@ async def admin_stats_menu_callback(callback_query: CallbackQuery):
     await callback_query.answer()
 
 
-@dp.callback_query(F.data == "admin_overview")
-async def admin_overview_callback(callback_query: CallbackQuery):
-    lang = (await get_user_prefs(callback_query.from_user.id))['language']
-    if callback_query.from_user.id != ADMIN_ID:
-        await callback_query.answer(TEXTS[lang]["k_net_dostupa"], show_alert=True)
-        return
-    lang = (await get_user_prefs(callback_query.from_user.id))['language']
-
+async def _admin_overview_text(lang: str) -> str:
     total_users_delta, _ = await get_delta("total_users", 1)
     total_views_delta, _ = await get_delta("total_views", 1)
 
@@ -12903,10 +12894,20 @@ async def admin_overview_callback(callback_query: CallbackQuery):
         fmt_row(TEXTS[lang]["k_podpisok"], f'{subs_total:,}'),
     ])
 
-    text = (
+    return (
         f"<b>{TEXTS[lang]['k_statistika']}</b>\n\n"
         f"{sec_users}\n\n{sec_circles}\n\n{sec_earned}\n\n{sec_finance}\n\n{sec_subs}"
     )
+
+
+@dp.callback_query(F.data == "admin_overview")
+async def admin_overview_callback(callback_query: CallbackQuery):
+    lang = (await get_user_prefs(callback_query.from_user.id))['language']
+    if callback_query.from_user.id != ADMIN_ID:
+        await callback_query.answer(TEXTS[lang]["k_net_dostupa"], show_alert=True)
+        return
+
+    text = await _admin_overview_text(lang)
 
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_obnovit"]), callback_data="admin_overview", icon_custom_emoji_id="5348235921433080508"))

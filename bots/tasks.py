@@ -1963,7 +1963,15 @@ async def _earn_stats(day_ago: int) -> tuple:
 
 
 async def render_admin_dash_card(s: dict) -> bytes:
-    """Админ-дашборд: те же 4 карточки на help_bg, админские суммы."""
+    """Админ-дашборд: та же help-карточка с профилем бота, админские суммы."""
+    bot_me = await _bot_me()
+    avatar_bytes = None
+    try:
+        avatar_data = await _avatar(bot_me.id)
+        if avatar_data:
+            avatar_bytes = avatar_data[0]
+    except Exception:
+        pass
     return await render_help_card(
         total_users=s["total_users"],
         new_24h=s["new_24h"],
@@ -1974,7 +1982,10 @@ async def render_admin_dash_card(s: dict) -> bytes:
         total_withdrawn_usd=s["total_withdrawn_usd"],
         withdrawn_24h_usd=s["wd_24h_usd"],
         ucur="usdt",
-        show_profile=False,
+        avatar_bytes=avatar_bytes,
+        full_name=bot_me.first_name or "FLOWLY",
+        username=bot_me.username or "",
+        show_profile=True,
     )
 
 
@@ -5748,8 +5759,19 @@ def _dash_header(s: dict) -> str:
     return (
         '<img src="tg://photo?id=adm"/><br>'
         f'<h1>{EMOJI["chart"]} FLOWLY Admin Dashboard</h1><br>'
-        f'<blockquote>{EMOJI["note"]} <b>Курс:</b> 1$ = {s["usd_rub"]:.2f}₽ | {EMOJI["clock"]} {time.strftime("%d.%m.%Y %H:%M", time.localtime(s["now"]))}</blockquote><br>'
+        f'<blockquote><b>{EMOJI["note"]} Курс: 1$ = {s["usd_rub"]:.2f}₽ | {EMOJI["clock"]} {time.strftime("%d.%m.%Y %H:%M", time.localtime(s["now"]))}</b></blockquote><br>'
     )
+
+
+def _dash_html(s: dict) -> str:
+    rows = [
+        _adm_row(f"<b>{EMOJI['user']} Всего пользователей</b>", f"{s['total_users']:,}"),
+        _adm_row(f"<b>{EMOJI['group']} Всего подписок</b>", f"{s['total_subs']:,}"),
+        _adm_row(f"<b>{EMOJI['money']} Заработано юзерами</b>", f"${s['users_earned_usd']:,.2f}"),
+        _adm_row(f"<b>{EMOJI['card']} Выплачено юзерам</b>", f"${s['total_withdrawn_usd']:,.2f}"),
+        _adm_row(f"<b>{EMOJI['growth']} Прибыль админа</b>", f"${s['profit_usd']:,.2f} ({s['profit_rub']:,.0f}₽)"),
+    ]
+    return _dash_header(s) + f'<table striped compact>' + "".join(rows) + '</table>'
 
 
 async def _admin_dash() -> tuple[dict, InlineKeyboardMarkup]:
@@ -5859,7 +5881,7 @@ async def cmd_stats(message: Message):
         return
     s, kb = await _admin_dash()
     png = await render_admin_dash_card(s)
-    html = _dash_header(s)
+    html = _dash_html(s)
     from aiogram.types import InputRichMessageMedia, InputMediaPhoto
     rich = InputRichMessage(
         html=_rh(html),
@@ -5877,7 +5899,7 @@ async def admin_stats_main(callback: CallbackQuery):
         return
     s, kb = await _admin_dash()
     png = await render_admin_dash_card(s)
-    html = _dash_header(s)
+    html = _dash_html(s)
     from aiogram.types import InputRichMessageMedia, InputMediaPhoto
     await _rich_edit(
         callback, html, kb,

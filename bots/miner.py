@@ -8964,10 +8964,7 @@ async def admin_command(message: Message):
     )
     kb.row(InlineKeyboardButton(text="Закрыть", callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
-    text = (
-        f"<b>{EMOJI['stats']} Админ-панель</b>\n\n"
-        f"Выберите раздел:"
-    )
+    text = await _admin_overview_text()
     # Send new message and save its ID for future edits
     sent_msg = await message.answer(text, reply_markup=kb.as_markup(), parse_mode='HTML')
     async with connect_db() as db:
@@ -9089,14 +9086,7 @@ async def get_health_indicator(metric: str, value: float) -> str:
     return EMOJI["x"]
 
 
-@dp.callback_query(F.data == "admin_overview")
-async def admin_overview_callback(callback_query: CallbackQuery):
-    if callback_query.from_user.id != ADMIN_ID:
-        await callback_query.answer("Нет доступа", show_alert=True)
-        return
-
-    await callback_query.answer()
-
+async def _admin_overview_text() -> str:
     total_users_delta, _ = await get_delta("total_users", 1)
     mined_delta, _ = await get_delta("mined", 1)
 
@@ -9164,13 +9154,24 @@ async def admin_overview_callback(callback_query: CallbackQuery):
         fmt_row('Подписок', f'{subs_total:,}'),
     ])
 
-    text = (
+    return (
         f"<b>{EMOJI['stats']} СТАТИСТИКА ПРОЕКТА</b>\n\n"
         f"{sec_users}\n\n"
         f"{sec_miner}\n\n"
         f"{sec_money}\n\n"
         f"{sec_subs}"
     )
+
+
+@dp.callback_query(F.data == "admin_overview")
+async def admin_overview_callback(callback_query: CallbackQuery):
+    if callback_query.from_user.id != ADMIN_ID:
+        await callback_query.answer("Нет доступа", show_alert=True)
+        return
+
+    await callback_query.answer()
+
+    text = await _admin_overview_text()
 
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text="Обновить", callback_data="admin_overview", icon_custom_emoji_id="5348235921433080508"))

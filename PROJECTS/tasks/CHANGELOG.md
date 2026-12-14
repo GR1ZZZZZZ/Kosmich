@@ -1,5 +1,7 @@
 # tasks CHANGELOG
 
+- /stats: photo card now renders bot avatar/name/username like help (show_profile=True); restored bold rich metrics table under the photo (users/subs/users-earned/paid/admin-profit) — _dash_html().
+
 - /stats admin card: replaced flat dark PIL dashboard with the shared help_bg card renderer (same 4 stat cards, admin aggregates, no profile block via show_profile=False). 24h values shifted 50px left (guides 684/1201 -> 634/1151). _money_stats now returns new_24h, subs_24h, tasks_done(_24h), earned_24h_usd, wd_24h_usd.
 
 - Linkni over-crediting fix: linkni API emits an event per subscription CHECK, so one real sub produced many 'subscribed' events (different timestamps) and dedup by event_key credited each one. New billable_events() in linkni adapter credits only the start of a subscribed streak per sub_code, with streak state persisted in sponsors.db linkni_state (survives API window). Applied in all 4 bots. tasks _ledger_pass no longer credits linkni from subscription_events (stats-only rows); record_event url now uses the linkni:// credit url for dedup consistency.
