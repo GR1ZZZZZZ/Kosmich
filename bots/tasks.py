@@ -899,6 +899,7 @@ async def render_help_card(
     avatar_bytes: bytes = None,
     full_name: str = "",
     username: str = "",
+    show_profile: bool = True,
 ) -> bytes:
     """Рендер карточки помощи/статистики на фоне HELP_PHOTO_FID (1280x770).
     Наносит только динамические значения в заданные координаты."""
@@ -972,14 +973,14 @@ async def render_help_card(
     else:
         avatar_img = None
 
-    if avatar_img:
+    if show_profile and avatar_img:
         # Круглая маска для аватара
         mask = Image.new("L", (avatar_size, avatar_size), 0)
         mask_draw = ImageDraw.Draw(mask)
         mask_draw.ellipse((0, 0, avatar_size, avatar_size), fill=255)
         # Наложение аватара на основное изображение с маской
         img.paste(avatar_img, (avatar_x, avatar_y), mask)
-    else:
+    elif show_profile:
         # Заглушка: серый круг с силуэтом
         draw.ellipse(
             (avatar_x, avatar_y, avatar_x + avatar_size, avatar_y + avatar_size),
@@ -1007,10 +1008,11 @@ async def render_help_card(
         if current_size <= 16:
             break
         name_font = _font(current_size - 1, bold=True)
-    draw.text((360, 150), name, font=name_font, fill=white)
+    if show_profile:
+        draw.text((360, 150), name, font=name_font, fill=white)
 
     # Username: X=360, Y=205, область 470x36
-    if username:
+    if show_profile and username:
         uname_text = f"@{username}"
         uname_font = font_username
         while True:
@@ -1087,7 +1089,7 @@ async def render_help_card(
     # направляющей карточки. Правая граница карточек ~712/1228, внутренний
     # отступ ~22px -> направляющие 684/1201. Число+симвал — одна группа.
     color_24h = purple
-    guides = (684, 1201, 684, 1201)
+    guides = (634, 1151, 634, 1151)
 
     for idx, (label_x, label_y, label_text, val, is_curr, dx, min_x) in enumerate(label_24h):
         guide = guides[idx]
@@ -1961,42 +1963,19 @@ async def _earn_stats(day_ago: int) -> tuple:
 
 
 async def render_admin_dash_card(s: dict) -> bytes:
-    """Админ-дашборд: метрики PIL'ом на карточке 1280x720."""
-    import io
-    w, h = 1280, 720
-    img = Image.new("RGB", (w, h), (13, 17, 23))
-    draw = ImageDraw.Draw(img, "RGBA")
-    for y in range(0, 130):
-        draw.line([(0, y), (w, y)], fill=(38, 44, 60, int(70 * (1 - y / 130))))
-
-    draw.text((60, 36), "ADMIN DASHBOARD", font=_font(44, bold=True), fill=(232, 207, 255))
-    draw.text((60, 98),
-              f"1$ = {s['usd_rub']:.2f}₽   |   {time.strftime('%d.%m.%Y %H:%M', time.localtime(s['now']))}",
-              font=_font(24, bold=False), fill=(150, 156, 172))
-
-    rows = [
-        ("Всего пользователей", f"{s['total_users']:,}"),
-        ("Всего подписок", f"{s['total_subs']:,}"),
-        ("Заработано юзерами", f"${s['users_earned_usd']:,.2f}"),
-        ("Выплачено юзерам", f"${s['total_withdrawn_usd']:,.2f}"),
-        ("Прибыль админа", f"${s['profit_usd']:,.2f}  ({s['profit_rub']:,.0f}₽)"),
-    ]
-    label_f = _font(30, bold=True)
-    val_f = _font(30, bold=True)
-    y = 180
-    for i, (label, val) in enumerate(rows):
-        if i % 2 == 0:
-            draw.rounded_rectangle((40, y - 16, w - 40, y + 64), radius=14,
-                                   fill=(24, 29, 38, 255))
-        draw.text((72, y), label, font=label_f, fill=(208, 213, 226))
-        bb = draw.textbbox((0, 0), val, font=val_f)
-        draw.text((w - 72 - (bb[2] - bb[0]), y), val, font=val_f,
-                  fill=(232, 207, 255))
-        y += 96
-
-    buf = io.BytesIO()
-    img.save(buf, "JPEG", quality=90)
-    return buf.getvalue()
+    """Админ-дашборд: те же 4 карточки на help_bg, админские суммы."""
+    return await render_help_card(
+        total_users=s["total_users"],
+        new_24h=s["new_24h"],
+        total_tasks=s["tasks_done"],
+        tasks_24h=s["tasks_done_24h"],
+        total_earned_usd=s["users_earned_usd"],
+        earned_24h_usd=s["earned_24h_usd"],
+        total_withdrawn_usd=s["total_withdrawn_usd"],
+        withdrawn_24h_usd=s["wd_24h_usd"],
+        ucur="usdt",
+        show_profile=False,
+    )
 
 
 HELP_PHOTO_FID = "AgACAgIAAxkBAAIEpmscHDDiRLHyBcA3akCSSE9EdQW_AALoJmsbHaLhSITsR5J0N2XeAQADAgADeQADPQQ"
@@ -5670,6 +5649,17 @@ async def _money_stats() -> dict:
 
         total_withdrawn_usd = await one(
             "SELECT COALESCE(SUM(amount_usd),0) FROM withdrawals WHERE status='paid'")
+        wd_24h_usd = await one(
+            "SELECT COALESCE(SUM(amount_usd),0) FROM withdrawals "
+            "WHERE status='paid' AND created_at >= ?", (day_ago,))
+        tasks_done = await one(
+            "SELECT COUNT(*) FROM credits WHERE kind='task' AND status != 'clawed'")
+        tasks_done_24h = await one(
+            "SELECT COUNT(*) FROM credits WHERE kind='task' AND status != 'clawed' "
+            "AND created_at >= ?", (day_ago,))
+        earned_24h_usd = await one(
+            "SELECT COALESCE(SUM(amount_usd),0) FROM credits "
+            "WHERE status != 'clawed' AND created_at >= ?", (day_ago,))
         pending_wd_usd = await one(
             "SELECT COALESCE(SUM(amount_usd),0) FROM withdrawals WHERE status='pending'")
         pending_wd_cnt = await one(
@@ -5708,6 +5698,7 @@ async def _money_stats() -> dict:
     revenue_usd = 0.0
     rev_by_src: dict[str, float] = {}
     total_subs = 0
+    subs_24h = 0
     try:
         earned_map = await sponsors_earned(sponsor_integration, "tasks")
         for src, rub in earned_map.items():
@@ -5723,6 +5714,11 @@ async def _money_stats() -> dict:
                 "SELECT COUNT(*) FROM subscription_events "
                 "WHERE bot_name='tasks' AND action='subscribed'")
             total_subs = (await cur.fetchone())[0] or 0
+            cur = await sdb_conn.execute(
+                "SELECT COUNT(*) FROM subscription_events "
+                "WHERE bot_name='tasks' AND action='subscribed' "
+                "AND created_at >= datetime('now','-1 day')")
+            subs_24h = (await cur.fetchone())[0] or 0
     except Exception as e:
         print(f"subs count failed: {e}")
 
@@ -5733,7 +5729,11 @@ async def _money_stats() -> dict:
 
     return {
         "usd_rub": usd_rub, "now": now,
-        "total_users": total_users, "total_subs": total_subs,
+        "total_users": total_users, "new_24h": new_24h, "total_subs": total_subs,
+        "subs_24h": subs_24h,
+        "tasks_done": tasks_done, "tasks_done_24h": tasks_done_24h,
+        "earned_24h_usd": earned_24h_usd,
+        "wd_24h_usd": wd_24h_usd,
         "users_earned_usd": users_earned_usd,
         "total_withdrawn_usd": total_withdrawn_usd,
         "pending_wd_usd": pending_wd_usd, "pending_wd_cnt": pending_wd_cnt,
