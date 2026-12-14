@@ -12140,13 +12140,23 @@ async def stats_command(message: Message):
     )
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
-    text = await _admin_overview_text(lang)
+    try:
+        text = await _admin_overview_text(lang)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        text = TEXTS[lang]["k_b_oshibka"].format(err=e) if "k_b_oshibka" in TEXTS[lang] else f"<b>Ошибка статистики:</b> <code>{e}</code>"
     # Send new message and save its ID for future edits
-    if "<table" in text:
-        sent_msg = await bot.send_rich_message(
-            message.chat.id, InputRichMessage(html=text), reply_markup=kb.as_markup())
-    else:
-        sent_msg = await message.answer(text, reply_markup=kb.as_markup(), parse_mode='HTML')
+    try:
+        if "<table" in text:
+            sent_msg = await bot.send_rich_message(
+                message.chat.id, InputRichMessage(html=text), reply_markup=kb.as_markup())
+        else:
+            sent_msg = await message.answer(text, reply_markup=kb.as_markup(), parse_mode='HTML')
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        sent_msg = await message.answer(f"<b>Ошибка отправки:</b> <code>{e}</code>")
     async with aiosqlite.connect(get_db_path()) as db:
         await db.execute("UPDATE users SET active_msg_id = ? WHERE user_id = ?", (sent_msg.message_id, ADMIN_ID))
         await db.commit()
