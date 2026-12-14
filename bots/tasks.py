@@ -162,6 +162,19 @@ def _piggy_title(y: int, m: int) -> str:
     return f"{s} копилочки"
 
 
+_PIGGY_NOM = {
+    "Новогодней копилочки": "Новогодняя копилочка",
+    "Зимней копилочки": "Зимняя копилочка",
+    "Весенней копилочки": "Весенняя копилочка",
+    "Летней копилочки": "Летняя копилочка",
+    "Осенней копилочки": "Осенняя копилочка",
+}
+
+
+def _piggy_nominative(title: str) -> str:
+    return _PIGGY_NOM.get(title, title)
+
+
 def _piggy_share(m: int) -> float:
     """Доля от 40% юзера, идущая в копилку. Новогодняя (декабрь) — 20%, остальные — 10%."""
     return 0.20 if m == 12 else 0.10
@@ -1503,7 +1516,7 @@ def _kb(ucur: str, paid_usd: float, piggy: tuple | None = None) -> InlineKeyboar
     if piggy:
         title, reward = piggy
         rows.append([InlineKeyboardButton(
-            text=f"{title} • {reward}" if reward else title,
+            text=f"{_piggy_nominative(title)} • {reward}" if reward else _piggy_nominative(title),
             callback_data="piggy",
             style="primary", icon_custom_emoji_id="5345916304085790027")])
     rows += [
@@ -5121,7 +5134,7 @@ async def _render_piggy(callback: CallbackQuery):
         for i, (_, pc) in enumerate(PIGGY_PRIZES))
     # Прогресс-бар через EMOJI dict
     # period_name_lower - первая буква заглавная (так как первое слово в заголовке)
-    period_name_cap = period_name_lower[0].upper() + period_name_lower[1:]
+    period_name_cap = _piggy_nominative(period_name_lower[0].upper() + period_name_lower[1:])
     body = (f"<h1>{EMOJI['piggy']} {escape(period_name_cap)}</h1><br>"
             f"{EMOJI['gem']} <b>Призовой фонд: {fmt_rich(ev[6], ucur)}</b>"
             f"<h1><blockquote>{_piggy_pb(pct)} {EMOJI['check']}</blockquote></h1>"
