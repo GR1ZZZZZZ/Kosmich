@@ -3234,12 +3234,15 @@ async def render_withdraw_card(ucur: str, tpl_key: str,
 
 
 async def _wd_screen_tpl(ucur: str):
-    """Шаблон экрана вывода: локальный wd_{ucur}.jpg или file_id."""
+    """Шаблон экрана вывода: wd_screen_{ucur}.jpg, затем wd_{ucur}.jpg, или file_id."""
     if ucur in _WD_SCREEN_TPL:
         return _WD_SCREEN_TPL[ucur]
-    local = ASSETS_DIR / f"wd_{ucur}.jpg"
     fid = WD_SCREEN_FID.get(ucur, "")
-    img = await _load_bg_with_fallback(f"wd_{ucur}", fid) if (local.exists() or fid) else None
+    img = None
+    for name in (f"wd_screen_{ucur}", f"wd_{ucur}"):
+        if (ASSETS_DIR / f"{name}.jpg").exists() or fid:
+            img = await _load_bg_with_fallback(name, fid)
+            break
     _WD_SCREEN_TPL[ucur] = img
     return img
 
@@ -5279,6 +5282,9 @@ async def _claw_sub(uid: int, source: str, url: str) -> None:
         if not t:
             return
         tid, tamt, tstatus, tcreated = t
+        if tstatus != "held":
+            # Холд прошёл без отписки — reward уже заработан, не отбираем.
+            return
         cur = await db.execute(
             "SELECT id, user_id, amount_usd, status FROM credits "
             "WHERE kind='ref' AND from_user_id=? AND url=? AND created_at=? AND status != 'clawed'",
