@@ -267,3 +267,40 @@ async def daily_stats_sum(source: str) -> dict:
             (source,))
         row = await cur.fetchone()
     return {"subs": row[0] or 0, "unsubs": row[1] or 0, "income": row[2] or 0.0}
+
+
+_LINKNI_STATE_DDL = """
+CREATE TABLE IF NOT EXISTS linkni_state (
+    user_id    INTEGER NOT NULL,
+    bot_name   TEXT NOT NULL,
+    sub_code   TEXT NOT NULL,
+    last_status TEXT DEFAULT '',
+    rewarded   INTEGER DEFAULT 0,
+    updated_at TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, bot_name, sub_code)
+);
+"""
+
+
+async def get_linkni_state(user_id: int, bot_name: str, sub_code: str) -> dict | None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(_LINKNI_STATE_DDL)
+        cur = await db.execute(
+            "SELECT last_status, rewarded FROM linkni_state WHERE user_id=? AND bot_name=? AND sub_code=?",
+            (user_id, bot_name, sub_code))
+        row = await cur.fetchone()
+    return {"last_status": row[0], "rewarded": bool(row[1])} if row else None
+
+
+async def set_linkni_state(user_id: int, bot_name: str, sub_code: str,
+                           status: str, rewarded: bool) -> None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(_LINKNI_STATE_DDL)
+        await db.execute(
+            """INSERT INTO linkni_state (user_id, bot_name, sub_code, last_status, rewarded, updated_at)
+               VALUES (?, ?, ?, ?, ?, datetime('now'))
+               ON CONFLICT(user_id, bot_name, sub_code) DO UPDATE SET
+                   last_status=excluded.last_status, rewarded=excluded.rewarded,
+                   updated_at=excluded.updated_at""",
+            (user_id, bot_name, sub_code, status, int(rewarded)))
+        await db.commit()

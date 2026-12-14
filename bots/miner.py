@@ -2318,7 +2318,7 @@ def _linkni_buttons():
 async def linkni_check_and_grant(user_id: int, now: int) -> int:
     """Linkni: каждое новое subscribed-событие = +15 минут (дедуп по subscription_stats)."""
     try:
-        events = await sponsor_linkni.subscribed_events(user_id, BOT_NAME)
+        events = await sponsor_linkni.billable_events(user_id, BOT_NAME)
     except Exception:
         return 0
     if not events:

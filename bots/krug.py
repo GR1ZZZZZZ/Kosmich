@@ -3018,7 +3018,7 @@ async def linkni_check_and_grant(user_id: int) -> int:
     """Linkni: каждое новое subscribed-событие = +2 просмотра (дедуп по subscription_stats).
     Возвращает число засчитанных подписок."""
     try:
-        events = await sponsor_linkni.subscribed_events(user_id, "krug")
+        events = await sponsor_linkni.billable_events(user_id, "krug")
     except Exception:
         return 0
     if not events:

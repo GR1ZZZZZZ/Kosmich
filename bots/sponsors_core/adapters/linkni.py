@@ -38,6 +38,7 @@ PAY_PER_SUB_USD = float(os.getenv("LINKNI_PAY_PER_SUB_USD", "0.006"))
 
 # Cache for subscribed_events: {user_id: (timestamp, events_list)}
 _LINKNI_CACHE: dict[int, tuple[float, list[dict]]] = {}
+_LINKNI_RAW: dict[int, tuple[float, list[dict]]] = {}
 _LINKNI_TTL = 10.0  # seconds
 
 
@@ -95,6 +96,75 @@ async def subscribed_events(user_id: int, bot_name: str) -> list[dict]:
         out.append(e)
     out = list({event_key(e): e for e in out}.values())
     _LINKNI_CACHE[user_id] = (now, out)
+    return out
+
+
+async def raw_events(user_id: int) -> list[dict]:
+    """Все события юзера без фильтров (кэш TTL)."""
+    import time
+    now = time.time()
+    cached = _LINKNI_RAW.get(user_id)
+    if cached and (now - cached[0]) < _LINKNI_TTL:
+        return cached[1]
+    try:
+        events = await fetch_events(user_id)
+    except Exception:
+        logger.exception("linkni raw_events failed for user %s", user_id)
+        return []
+    _LINKNI_RAW[user_id] = (now, events)
+    return events
+
+
+def _sc_match(sc: str, bot_name: str) -> bool:
+    bot = bot_name.lower()
+    return sc == bot or sc.startswith(bot + "_")
+
+
+async def billable_events(user_id: int, bot_name: str) -> list[dict]:
+    """События, за которые положено начисление: переход sub_code в
+    'subscribed' из любого другого статуса.
+
+    Linkni API пишет событие на КАЖДУЮ проверку подписки — одна реальная
+    подписка даёт серию subscribed-событий с разными timestamp. Поэтому
+    дедуп по event_key дублирует начисления. Состояние streak'а хранится
+    в sponsors.db (linkni_state), переживает скользящее окно API.
+    """
+    from .. import db as sdb
+    events = await raw_events(user_id)
+    by_sc: dict[str, list[dict]] = {}
+    for e in events:
+        sc = str(e.get("sub_code") or "")
+        if _sc_match(sc, bot_name):
+            by_sc.setdefault(sc, []).append(e)
+    out = []
+    for sc, evs in by_sc.items():
+        evs.sort(key=lambda e: str(e.get("timestamp") or ""))
+        # Начало текущей серии subscribed: первое subscribed после
+        # последнего не-subscribed события в окне API.
+        streak_start = None
+        for e in evs:
+            if str(e.get("status") or "") == "subscribed":
+                if streak_start is None:
+                    streak_start = e
+            else:
+                streak_start = None
+        latest_status = str(evs[-1].get("status") or "") if evs else ""
+        try:
+            row = await sdb.get_linkni_state(user_id, bot_name, sc)
+        except Exception:
+            row = None
+        prev = row["last_status"] if row else ""
+        rewarded = bool(row["rewarded"]) if row else False
+        # Новая подписка = серия subscribed, которой не было в сохранённом
+        # состоянии (prev != 'subscribed'). Начисляем один раз за серию.
+        if streak_start is not None and latest_status == "subscribed" \
+                and prev != "subscribed":
+            out.append(streak_start)
+            await sdb.set_linkni_state(user_id, bot_name, sc, "subscribed", True)
+        else:
+            await sdb.set_linkni_state(
+                user_id, bot_name, sc, latest_status,
+                rewarded if latest_status == "subscribed" else False)
     return out
 
 

@@ -1,5 +1,7 @@
 # Miner Project Change Log
 
+- Linkni over-crediting fix: switched linkni_check_and_grant to billable_events() — API emits an event per check, dedup by timestamp credited every check; now only streak start per sub_code is rewarded (state in sponsors.db linkni_state).
+
 - Admin menu reordered — Спонсоры+Реклама together after stats/users, engagement middle, tools last.
 
 - Sponsor earnings audit: linkni get_stats now counts subs from sponsors.db (was local subscription_stats via _BOT_DB which lacks "tasks" and is empty for bots not writing it) — linkni earned no longer 0. pool_metrics earned_est now converts USD-ccy sources (traffy/linkni/botohub-usd-mode) to RUB so estimates are not ~80x understated.

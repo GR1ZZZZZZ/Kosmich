@@ -1,5 +1,7 @@
 # Krug Bot Changelog
 
+- Linkni over-crediting fix: switched linkni_check_and_grant to billable_events() — API emits an event per check, dedup by timestamp credited every check; now only streak start per sub_code is rewarded (state in sponsors.db linkni_state).
+
 - Admin menu reordered — Спонсоры+Реклама, Задания+Финансы, Топы+Рефералка, tools last.
 
 ## Made Changes — admin stats: removed all delta metrics (2026-12-06)

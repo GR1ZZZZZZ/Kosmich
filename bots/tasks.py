@@ -2927,7 +2927,7 @@ async def task_check(callback: CallbackQuery):
     if it["source"] == "linkni":
         try:
             credited = await _credited_task_urls(uid)
-            for e in await _linkni.subscribed_events(uid, "tasks"):
+            for e in await _linkni.billable_events(uid, "tasks"):
                 sc = str(e.get("sub_code") or "")
                 if not (sc == "tasks_1" or sc.startswith("tasks_")):
                     continue
@@ -2942,8 +2942,7 @@ async def task_check(callback: CallbackQuery):
                     from sponsors_core.models import SubscriptionEvent
                     await sdb.record_event(SubscriptionEvent(
                         source="linkni", user_id=uid, action="subscribed",
-                        url=str(e.get("url") or e.get("link") or ""),
-                        bot_name="tasks", raw={"sub_code": sc}))
+                        url=curl_e, bot_name="tasks", raw={"sub_code": sc}))
                 except Exception:
                     pass
         except Exception as e:
@@ -5434,6 +5433,11 @@ async def _ledger_pass() -> None:
                 ext = ext_map.get(sid, "")
                 try:
                     if action == "subscribed":
+                        if source == "linkni":
+                            # linkni начисляется через billable_events (streak-дедуп);
+                            # события в sponsors.db — только для статистики.
+                            new_cursor = eid
+                            continue
                         await _learn_reward(source, url, revenue or 0.0, ext)
                         await _credit_sub(uid, source, url, revenue or 0.0,
                                           ext_id=ext)
