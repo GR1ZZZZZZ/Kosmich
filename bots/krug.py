@@ -12142,7 +12142,11 @@ async def stats_command(message: Message):
 
     text = await _admin_overview_text(lang)
     # Send new message and save its ID for future edits
-    sent_msg = await message.answer(text, reply_markup=kb.as_markup(), parse_mode='HTML')
+    if "<table" in text:
+        sent_msg = await bot.send_rich_message(
+            message.chat.id, InputRichMessage(html=text), reply_markup=kb.as_markup())
+    else:
+        sent_msg = await message.answer(text, reply_markup=kb.as_markup(), parse_mode='HTML')
     async with aiosqlite.connect(get_db_path()) as db:
         await db.execute("UPDATE users SET active_msg_id = ? WHERE user_id = ?", (sent_msg.message_id, ADMIN_ID))
         await db.commit()

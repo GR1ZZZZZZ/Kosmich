@@ -5900,10 +5900,7 @@ async def admin_stats_main(callback: CallbackQuery):
     s, kb = await _admin_dash()
     png = await render_admin_dash_card(s)
     html = _dash_html(s)
-    from aiogram.types import InputRichMessageMedia, InputMediaPhoto
-    await _rich_edit(
-        callback, html, kb,
-        media=[InputRichMessageMedia(id="adm", media=InputMediaPhoto(media=BufferedInputFile(png, "adm.jpg")))])
+    await _edit_or_resend(callback, html, kb, png, "adm")
     _answer_soon(callback)
 
 

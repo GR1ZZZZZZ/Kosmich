@@ -1,5 +1,7 @@
 # Hearts Project Change Log
 
+- /stats fix: send overview via send_rich_message when text contains <table> (plain HTML parse_mode rejected tables).
+
 - /stats command now shows the full admin overview metrics (rich sections) immediately instead of just the menu; overview text extracted to _admin_overview_text() shared by command and callback.
 
 - Linkni over-crediting fix: switched linkni_check_and_grant to billable_events() — API emits an event per check, dedup by timestamp credited every check; now only streak start per sub_code is rewarded (state in sponsors.db linkni_state).

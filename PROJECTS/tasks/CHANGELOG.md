@@ -1,5 +1,7 @@
 # tasks CHANGELOG
 
+- admin_stats_main refresh: use _edit_or_resend with cached fid instead of _rich_edit+BufferedInputFile — edit with unattached media failed and fallback dumped raw HTML.
+
 - help/stats card: per-card left shifts for 24h values (99/107/103/29px -> guides 535/1044/531/1122) and whole 24h row dropped 4px down.
 
 - /stats: photo card now renders bot avatar/name/username like help (show_profile=True); restored bold rich metrics table under the photo (users/subs/users-earned/paid/admin-profit) — _dash_html().
