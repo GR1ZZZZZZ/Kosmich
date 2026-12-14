@@ -3361,7 +3361,16 @@ async def send_wd_screen(callback: CallbackQuery, do_answer: bool = True):
         f'<h1>{EMOJI["card"]} Вывод средств</h1>\n'
         f'<b>{EMOJI["bulb"]} Выберите способ вывода:</b>'
     )
-    sent = await _send_rich_photo(chat_id, html, png, "wd.png", "wd", kb)
+    try:
+        sent = await _send_rich_photo(chat_id, html, png, "wd.png", "wd", kb)
+    except Exception:
+        text = (f"<b>{EMOJI['card']} Вывод средств</b>\n\n"
+                f"<b>{EMOJI['bulb']} Выберите способ вывода:</b>")
+        try:
+            sent = await bot.send_rich_message(
+                chat_id, InputRichMessage(html=_rh(text)), reply_markup=kb)
+        except Exception:
+            sent = await bot.send_message(chat_id, _plain(text), reply_markup=kb)
     await _set_main(uid, sent.message_id)
     if do_answer:
         _answer_soon(callback)
