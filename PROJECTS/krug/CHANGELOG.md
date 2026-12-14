@@ -1,5 +1,7 @@
 # Krug Bot Changelog
 
+- Admin menu reordered — Спонсоры+Реклама, Задания+Финансы, Топы+Рефералка, tools last.
+
 ## Made Changes — admin stats: removed all delta metrics (2026-12-06)
 
 - Sponsor earnings audit: linkni get_stats now counts subs from sponsors.db (was local subscription_stats via _BOT_DB which lacks "tasks" and is empty for bots not writing it) — linkni earned no longer 0. pool_metrics earned_est now converts USD-ccy sources (traffy/linkni/botohub-usd-mode) to RUB so estimates are not ~80x understated.
