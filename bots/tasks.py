@@ -1935,6 +1935,45 @@ async def _earn_stats(day_ago: int) -> tuple:
         return 0, 0, 0.0, 0.0
 
 
+async def render_admin_dash_card(s: dict) -> bytes:
+    """Админ-дашборд: метрики PIL'ом на карточке 1280x720."""
+    import io
+    w, h = 1280, 720
+    img = Image.new("RGB", (w, h), (13, 17, 23))
+    draw = ImageDraw.Draw(img, "RGBA")
+    for y in range(0, 130):
+        draw.line([(0, y), (w, y)], fill=(38, 44, 60, int(70 * (1 - y / 130))))
+
+    draw.text((60, 36), "ADMIN DASHBOARD", font=_font(44, bold=True), fill=(232, 207, 255))
+    draw.text((60, 98),
+              f"1$ = {s['usd_rub']:.2f}₽   |   {time.strftime('%d.%m.%Y %H:%M', time.localtime(s['now']))}",
+              font=_font(24, bold=False), fill=(150, 156, 172))
+
+    rows = [
+        ("Всего пользователей", f"{s['total_users']:,}"),
+        ("Всего подписок", f"{s['total_subs']:,}"),
+        ("Заработано юзерами", f"${s['users_earned_usd']:,.2f}"),
+        ("Выплачено юзерам", f"${s['total_withdrawn_usd']:,.2f}"),
+        ("Прибыль админа", f"${s['profit_usd']:,.2f}  ({s['profit_rub']:,.0f}₽)"),
+    ]
+    label_f = _font(30, bold=True)
+    val_f = _font(30, bold=True)
+    y = 180
+    for i, (label, val) in enumerate(rows):
+        if i % 2 == 0:
+            draw.rounded_rectangle((40, y - 16, w - 40, y + 64), radius=14,
+                                   fill=(24, 29, 38, 255))
+        draw.text((72, y), label, font=label_f, fill=(208, 213, 226))
+        bb = draw.textbbox((0, 0), val, font=val_f)
+        draw.text((w - 72 - (bb[2] - bb[0]), y), val, font=val_f,
+                  fill=(232, 207, 255))
+        y += 96
+
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=90)
+    return buf.getvalue()
+
+
 HELP_PHOTO_FID = "AgACAgIAAxkBAAIEpmscHDDiRLHyBcA3akCSSE9EdQW_AALoJmsbHaLhSITsR5J0N2XeAQADAgADeQADPQQ"
 
 
@@ -5684,17 +5723,9 @@ def _dash_header(s: dict) -> str:
     )
 
 
-async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
-    """Главный админ-дашборд — только ключевые метрики."""
+async def _admin_dash() -> tuple[dict, InlineKeyboardMarkup]:
+    """Главный админ-дашборд — только ключевые метрики (PIL-карточка)."""
     s = await _money_stats()
-    rows = [
-        _adm_row(f"{EMOJI['user']} Всего пользователей", f"{s['total_users']:,}"),
-        _adm_row(f"{EMOJI['group']} Всего подписок", f"{s['total_subs']:,}"),
-        _adm_row(f"{EMOJI['money']} Заработано юзерами", f"${s['users_earned_usd']:,.2f}"),
-        _adm_row(f"{EMOJI['card']} Выплачено юзерам", f"${s['total_withdrawn_usd']:,.2f}"),
-        _adm_row(f"{EMOJI['growth']} Прибыль админа", f"${s['profit_usd']:,.2f} ({s['profit_rub']:,.0f}₽)"),
-    ]
-    html = _dash_header(s) + f'<table striped compact>' + "".join(rows) + '</table>'
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [
             InlineKeyboardButton(text="Пользователи", callback_data="admin_users", icon_custom_emoji_id="5348085180965888383"),
@@ -5720,7 +5751,7 @@ async def _admin_dash() -> tuple[str, InlineKeyboardMarkup]:
             InlineKeyboardButton(text="Обновить", callback_data="admin_stats_main", icon_custom_emoji_id="5348235921433080508"),
         ],
     ])
-    return html, kb
+    return s, kb
 
 
 async def _admin_finance() -> tuple[str, InlineKeyboardMarkup]:
@@ -5797,11 +5828,13 @@ async def cmd_stats(message: Message):
     """Главная админ-панель /stats."""
     if message.from_user.id != ADMIN_ID:
         return
-    html, kb = await _admin_dash()
+    s, kb = await _admin_dash()
+    png = await render_admin_dash_card(s)
+    html = _dash_header(s)
     from aiogram.types import InputRichMessageMedia, InputMediaPhoto
     rich = InputRichMessage(
         html=_rh(html),
-        media=[InputRichMessageMedia(id="adm", media=InputMediaPhoto(media=HELP_PHOTO_FID))])
+        media=[InputRichMessageMedia(id="adm", media=InputMediaPhoto(media=BufferedInputFile(png, "adm.jpg")))])
     sent = await bot.send_rich_message(message.chat.id, rich, reply_markup=kb)
     await _set_main(message.from_user.id, sent.message_id)
 
@@ -5813,11 +5846,13 @@ async def admin_stats_main(callback: CallbackQuery):
     if callback.from_user.id != ADMIN_ID:
         await callback.answer("Нет доступа", show_alert=True)
         return
-    html, kb = await _admin_dash()
+    s, kb = await _admin_dash()
+    png = await render_admin_dash_card(s)
+    html = _dash_header(s)
     from aiogram.types import InputRichMessageMedia, InputMediaPhoto
     await _rich_edit(
         callback, html, kb,
-        media=[InputRichMessageMedia(id="adm", media=InputMediaPhoto(media=HELP_PHOTO_FID))])
+        media=[InputRichMessageMedia(id="adm", media=InputMediaPhoto(media=BufferedInputFile(png, "adm.jpg")))])
     _answer_soon(callback)
 
 
@@ -6221,7 +6256,7 @@ async def admin_sponsors(callback: CallbackQuery):
         sections.append(
             f'<b>{EMOJI["tab_sponsors"]} {name}</b>'
             f'<table striped compact>'
-            + _adm_row(f'{EMOJI["tasks"]} Подписок (pool/API)', f'{pool_subs:,} / {subs_api:,}')
+            + _adm_row(f'{EMOJI["tasks"]} Подписок', f'{subs_show:,}')
             + _adm_row(f'{EMOJI["group"]} Уник. юзеров', f'{pool_users:,}')
             + _adm_row(f'{EMOJI["money"]} Заработано', earned_display + extra)
             + f'</table><br>'

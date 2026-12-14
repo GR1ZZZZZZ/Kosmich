@@ -7818,20 +7818,20 @@ async def admin_command(message: Message):
         InlineKeyboardButton(text="Пользователи", callback_data="admin_users_stats", icon_custom_emoji_id="5348085180965888383")
     )
     kb.row(
-        InlineKeyboardButton(text="Контент", callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"),
-        InlineKeyboardButton(text="Рефералка", callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685")
-    )
-    kb.row(
-        InlineKeyboardButton(text="Бонус", callback_data="admin_bonus", icon_custom_emoji_id="5278467510604160626"),
-        InlineKeyboardButton(text="Спонсоры", callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344")
+        InlineKeyboardButton(text="Спонсоры", callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344"),
+        InlineKeyboardButton(text="Реклама", callback_data="admin_ads", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
         InlineKeyboardButton(text="Финансы", callback_data="admin_finance", icon_custom_emoji_id="5260221883940347555"),
         InlineKeyboardButton(text="Топы", callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
-        InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148"),
-        InlineKeyboardButton(text="Реклама", callback_data="admin_ads", icon_custom_emoji_id="5348375383316146088")
+        InlineKeyboardButton(text="Рефералка", callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685"),
+        InlineKeyboardButton(text="Бонус", callback_data="admin_bonus", icon_custom_emoji_id="5278467510604160626")
+    )
+    kb.row(
+        InlineKeyboardButton(text="Контент", callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"),
+        InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148")
     )
     kb.row(InlineKeyboardButton(text="Закрыть", callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
@@ -8155,20 +8155,20 @@ async def admin_stats_menu_callback(callback_query: CallbackQuery):
         InlineKeyboardButton(text="Пользователи", callback_data="admin_users_stats", icon_custom_emoji_id="5348085180965888383")
     )
     kb.row(
-        InlineKeyboardButton(text="Контент", callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"),
-        InlineKeyboardButton(text="Рефералка", callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685")
-    )
-    kb.row(
-        InlineKeyboardButton(text="Бонус", callback_data="admin_bonus", icon_custom_emoji_id="5278467510604160626"),
-        InlineKeyboardButton(text="Спонсоры", callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344")
+        InlineKeyboardButton(text="Спонсоры", callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344"),
+        InlineKeyboardButton(text="Реклама", callback_data="admin_ads", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
         InlineKeyboardButton(text="Финансы", callback_data="admin_finance", icon_custom_emoji_id="5260221883940347555"),
         InlineKeyboardButton(text="Топы", callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
-        InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148"),
-        InlineKeyboardButton(text="Реклама", callback_data="admin_ads", icon_custom_emoji_id="5348375383316146088")
+        InlineKeyboardButton(text="Рефералка", callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685"),
+        InlineKeyboardButton(text="Бонус", callback_data="admin_bonus", icon_custom_emoji_id="5278467510604160626")
+    )
+    kb.row(
+        InlineKeyboardButton(text="Контент", callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"),
+        InlineKeyboardButton(text="Модерация", callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148")
     )
     kb.row(InlineKeyboardButton(text="Закрыть", callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
     
@@ -8212,6 +8212,9 @@ async def admin_overview_callback(callback_query: CallbackQuery):
         cursor = await db.execute("SELECT COALESCE(SUM(default_throws + premium_throws + free_throws + nft_throws + nft_premium_throws),0) FROM users")
         total_throws = (await cursor.fetchone())[0] or 0
 
+        cursor = await db.execute("SELECT COALESCE(SUM(free_throws),0) FROM users")
+        free_throws = (await cursor.fetchone())[0] or 0
+
         cursor = await db.execute("SELECT COALESCE(SUM(total_replenishment),0) FROM users")
         replenishment = (await cursor.fetchone())[0] or 0
 
@@ -8244,6 +8247,7 @@ async def admin_overview_callback(callback_query: CallbackQuery):
         fmt_row('Всего', f'{total_users:,}', str(total_users_delta)),
         fmt_row('За 24ч', f'{new_day:,}'),
         fmt_row('Бросков всего', f'{total_throws:,}'),
+        fmt_row('Фри попыток', f'{free_throws:,}'),
     ])
 
     sec_money = fmt_section('💰 Деньги', '', [

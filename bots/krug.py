@@ -12123,20 +12123,20 @@ async def stats_command(message: Message):
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_polzovateli"]), callback_data="admin_users", icon_custom_emoji_id="5348085180965888383")
     )
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_kontent"]), callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_referalka"]), callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_sponsory"]), callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344"),
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_reklama"]), callback_data="admin_ads", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zadaniya"]), callback_data="admin_tasks", icon_custom_emoji_id="5346207434148980520"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_sponsory"]), callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_finansy_2"]), callback_data="admin_finance", icon_custom_emoji_id="5260221883940347555")
     )
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_finansy_2"]), callback_data="admin_finance", icon_custom_emoji_id="5260221883940347555"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_topy"]), callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_topy"]), callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088"),
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_referalka"]), callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685")
     )
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_moderaciya_2"]), callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_reklama"]), callback_data="admin_ads", icon_custom_emoji_id="5348375383316146088")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_kontent"]), callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"),
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_moderaciya_2"]), callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148")
     )
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
@@ -12783,20 +12783,20 @@ async def admin_stats_menu_callback(callback_query: CallbackQuery):
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_polzovateli"]), callback_data="admin_users", icon_custom_emoji_id="5348085180965888383")
     )
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_kontent"]), callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_referalka"]), callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_sponsory"]), callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344"),
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_reklama"]), callback_data="admin_ads", icon_custom_emoji_id="5348375383316146088")
     )
     kb.row(
         InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zadaniya"]), callback_data="admin_tasks", icon_custom_emoji_id="5346207434148980520"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_sponsory"]), callback_data="admin_sponsors", icon_custom_emoji_id="5346047231868842344")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_finansy_2"]), callback_data="admin_finance", icon_custom_emoji_id="5260221883940347555")
     )
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_finansy_2"]), callback_data="admin_finance", icon_custom_emoji_id="5260221883940347555"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_topy"]), callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_topy"]), callback_data="admin_tops", icon_custom_emoji_id="5348375383316146088"),
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_referalka"]), callback_data="admin_refs", icon_custom_emoji_id="5345899231590789685")
     )
     kb.row(
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_moderaciya_2"]), callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148"),
-        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_reklama"]), callback_data="admin_ads", icon_custom_emoji_id="5348375383316146088")
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_kontent"]), callback_data="admin_content", icon_custom_emoji_id="5258508428212445001"),
+        InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_moderaciya_2"]), callback_data="admin_moderation", icon_custom_emoji_id="5348568648254529148")
     )
     kb.row(InlineKeyboardButton(text=_adm_btn(TEXTS[lang]["k_zakryt_2"]), callback_data="close_message", icon_custom_emoji_id="5449503162849318231"))
 
