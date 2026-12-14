@@ -1083,36 +1083,48 @@ async def render_help_card(
                 "star" if ucur == "stars" else "dollar",
                 x + tw, glyph_cy(bbox[1], bbox[3]), font.size, white)
 
-    # Рисуем значения за 24ч — позиционируем после подписи на фоне + 12-16px
-    font_24h_val = font_24h
+    # Рисуем значения за 24ч: подпись слева (в фоне), значение у правой
+    # направляющей карточки. Правая граница карточек ~712/1228, внутренний
+    # отступ ~22px -> направляющие 684/1201. Число+симвал — одна группа.
     color_24h = purple
+    guides = (684, 1201, 684, 1201)
 
-    for label_x, label_y, label_text, val, is_curr, dx, min_x in label_24h:
-        # Измеряем ширину подписи на фоне (шрифт 24h)
-        label_bbox = draw.textbbox((0, 0), label_text, font=font_24h_val, anchor="lt")
+    for idx, (label_x, label_y, label_text, val, is_curr, dx, min_x) in enumerate(label_24h):
+        guide = guides[idx]
+        label_bbox = draw.textbbox((0, 0), label_text, font=font_24h, anchor="lt")
         label_w = label_bbox[2] - label_bbox[0]
-
-        # Значение начинается после подписи + 14px, плюс сдвиг dx; min_x страхует от наложения на подпись
-        value_x = label_x + label_w + 14 + dx
-        if min_x is not None:
-            value_x = max(value_x, min_x)
-        value_y = label_y
+        min_start = label_x + label_w + 14
 
         if is_curr and ucur == "stars":
-            stars = _floor_stars(val / USD_PER_STAR)
-            text = f"{stars:.2f}"
+            text = f"{_floor_stars(val / USD_PER_STAR):.2f}"
         else:
             text = fmt_val(val, is_curr)
 
-        draw.text((value_x, value_y), text, font=font_24h_val, fill=color_24h, anchor="lt")
+        font = font_24h
+        while font.size > 20:
+            bb = draw.textbbox((0, 0), text, font=font, anchor="lt")
+            tw = bb[2] - bb[0]
+            total_w = tw + ((4 + font.size) if is_curr else 0)
+            if guide - total_w >= min_start:
+                break
+            font = _font(font.size - 1, bold=True)
 
-        # Денежный символ сразу после числа — звезда (stars) или "$" (usdt), единая группа с числом
+        bb = draw.textbbox((0, 0), text, font=font, anchor="lt")
+        tw = bb[2] - bb[0]
+        sym_w = (4 + font.size) if is_curr else 0
+        value_x = guide - tw - sym_w
+        value_x = max(value_x, min_start)
+
+        draw.text((value_x, label_y), text, font=font, fill=color_24h, anchor="lt")
+
+        # Денежный символ в одной группе с числом: звезда приподнята на 2px
         if is_curr:
-            bbox = draw.textbbox((value_x, value_y), text, font=font_24h_val, anchor="lt")
-            tw = bbox[2] - bbox[0]
+            bb2 = draw.textbbox((value_x, label_y), text, font=font, anchor="lt")
+            tw2 = bb2[2] - bb2[0]
+            cy = glyph_cy(bb2[1], bb2[3]) - (2 if ucur == "stars" else 0)
             draw_ccy_symbol(
                 "star" if ucur == "stars" else "dollar",
-                value_x + tw, glyph_cy(bbox[1], bbox[3]), font_24h_val.size, white)
+                value_x + tw2, cy, font.size, white)
 
     buf = io.BytesIO()
     img.convert("RGB").save(buf, "JPEG", quality=85)
